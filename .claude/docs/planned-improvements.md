@@ -265,7 +265,7 @@
   `ρ` keeps growing past `ρ₀`. `ρ·Ω` (the solid mass) stays exact either way.
 - **DP apex `ϵpII` increment misses the shear-flow part** — deferred follow-up of the fixed
   apex return (`.claude/bug/fixed/dp-apex-return-wrong-pressure.md`). Needs a corner-return
-  source (de Souza Neto, Perić & Owen 2008 §8.3) added to `refs/` first.
+  source (de Souza Neto, Perić & Owen 2008 §8.3) added to `reference/library/` first.
 - **Dead or drifting code worth removing, one small verified step at a time:** no `#= … =#` blocks
   are left under `src/`, and `MeshSolidPhase.oobp`/`.p` (the removed u–P path), `PerfectlyElastic` and
   `DynamicRelaxationSolver` are removed. Still open: the unread fields under "Type writing" above.
@@ -319,7 +319,7 @@
   - **Step 5b, per-property random fields (deferred until a second random property is needed):**
     `case_points` would take a per-property `grf.fields` config and call `property_field` for each
     listed property. Open questions: truncation at a floor vs lognormal mapping for positive-only
-    properties (needs a reference in `refs/`, e.g. Fenton & Griffiths 2008); whether zone values
+    properties (needs a reference in `reference/library/`, e.g. Fenton & Griffiths 2008); whether zone values
     override or centre the random value (today a zone setting `c0` overrides it); independent vs
     cross-correlated fields (shared harmonics).
 - **Setup cost — `e2e` fixed; IC plot and export are what's left.** `e2e` (`init/basis/e2e.jl`)
@@ -378,7 +378,7 @@
      below). Original notes: the paper's aggregation (Alg. 2) is **not** planned — it only applies to
      linear-element bases, not `bsmpm`. The intended route is to evolve a solid fraction and
      drop empty or near-empty nodes from the residual assembly, after
-     `refs/articles/mpm/semi_implicit/xie-etal-2026-semi-implicit-double-point.pdf`. Symptom it should remove:
+     `reference/library/articles/mpm/semi_implicit/xie-etal-2026-semi-implicit-double-point.pdf`. Symptom it should remove:
      occasional DR iteration spikes when the column's top surface crosses a cell edge, and
      the collapse's 10k–1M-iteration load steps.
   2. Open reading choices, recorded when implemented: the starter `v₋½ = −½M̃⁻¹fᵉˣᵗₙ` is
@@ -391,14 +391,14 @@
   Verified: von Mises return radial and matching a 3D return, K₀ yield onset between 60 and
   61 kPa (`κ = √2·20 kPa`, `ν = 0.3`), DP on the yield line with pressure unchanged (`ψ = 0`) and
   apex return under tension. `σzz` follows the elastic law of the full 3D strain.
-  - **DP's 2D parameter fit is not yet grounded in `refs/`.** 2D keeps the plane-strain match
+  - **DP's 2D parameter fit is not yet grounded in `reference/library/`.** 2D keeps the plane-strain match
     to Mohr–Coulomb (`q_ϕ = 3 tan ϕ/√(9+12 tan²ϕ)`, `k_ϕ = 3c/√(9+12 tan²ϕ)`, FLAC theory
     manual), chosen because it is meant for full invariants under plane strain; Huang et al.
     (2015) only give the inner-cone fit used in 3D. Add the FLAC manual (or an equivalent
-    source) to `refs/` and check the fit's assumptions (it is derived for associated flow; the
+    source) to `reference/library/` and check the fit's assumptions (it is derived for associated flow; the
     code runs `ψ = 0`).
 - **Nodal solid fraction, fixing small-cut nodes in DR — done, DR only.** `src/home/core/common/sfrac.jl`,
-  after Xie, Navas & López-Querol (2026, *Eng. Comput.* 42:146, `refs/articles/mpm/semi_implicit/
+  after Xie, Navas & López-Querol (2026, *Eng. Comput.* 42:146, `reference/library/articles/mpm/semi_implicit/
   xie-etal-2026-semi-implicit-double-point.pdf`): nodal volume `V_I = Σ S_I,gp V_gp` over a completely filled grid (Eq 37,
   quadrature points laid out like the material points, the problem's own basis; interior nodes get
   exactly `hᴰ`, `Σ V_I` = domain volume), and relative solid fraction

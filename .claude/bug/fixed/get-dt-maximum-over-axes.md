@@ -4,7 +4,7 @@
 
 `get_dt` (`src/home/core/solver/explicit/get.jl`) computes `cmax = props.h ./ (mpts.vmax .+ cwave)` per
 axis and took `dt = 0.5*maximum(cmax)`: the step of the *least* restrictive axis. The CFL bound is the
-most restrictive one; Nakamura et al. (2023, *CMAME* 404:115720, Eq 35, `refs/articles/mpm/nakamura-etal-2023-taylor-particle-cell-transfer.pdf`) give
+most restrictive one; Nakamura et al. (2023, *CMAME* 404:115720, Eq 35, `reference/library/articles/mpm/nakamura-etal-2023-taylor-particle-cell-transfer.pdf`) give
 `Δt_cr = h / max_p(c_p + ‖v_p‖)` and `Δt = Cr Δt_cr`, `Cr ≤ 1`. Found while writing `estimate_dt`, which
 mirrored it. Fix: `minimum` in both (`estimate_dt` in `init/case/checks.jl`, still tested equal to
 `get_dt` at rest, now also on 0.5 × 1 m cells, where it must be `0.5·0.5/c`).

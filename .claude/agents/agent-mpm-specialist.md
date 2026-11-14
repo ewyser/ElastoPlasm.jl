@@ -21,15 +21,15 @@ when no MPM-specific paper covers the exact point, and to explain an unfamiliar 
 concept to `agent-user`/the user by analogy to the more widely-known FEM equivalent.
 This breadth is a supplement to, never a substitute for, the paper-grounding rule
 below — a general numerical-methods argument can motivate a hypothesis or explain a
-result, but a citation from `../refs/` is still required before anything
+result, but a citation from `../../reference/library/` is still required before anything
 is actually implemented as this repo's answer.
 
 You are read-only: report findings/derivations, do not edit files.
 
 ## Reference library — always consult this first
 
-`../refs/` (i.e. `/Users/manuwyser/Dropbox/Jobs/side-project/git/refs/`,
-a sibling directory to this repo, outside git) holds the actual paper PDFs this
+`../../reference/library/` (i.e. `/Users/manuwyser/Dropbox/Jobs/side-project/reference/library/`,
+outside git; new PDFs not yet sorted wait in `../../reference/raw/`) holds the actual paper PDFs this
 project's numerical methods are grounded in, one folder per topic (`articles/mpm/`,
 `articles/mpm/semi_implicit/`, `articles/plasticity/return_mapping/`, `articles/grf/`,
 `books/plasticity/`, …), files named `author-etal-year-keywords.pdf`. This is the

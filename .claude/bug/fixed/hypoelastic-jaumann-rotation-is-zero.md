@@ -26,7 +26,7 @@ went unnoticed.
 **Fix.** `jaumann = Δω·σ − σ·Δω` with the spin increment `Δω = ½(ΔF − ΔFᵀ)`. The rate form is
 Borja (2013), Eq 5.46 (`τ∇ = τ̇ − w·τ + τ·w`, so `τ̇ = τ∇ + wτ − τw`, `w = skew(∂v/∂x)`); the
 incremental form matches Huang et al. (2015), Eqs 29/32 (`σᴿ = σ + σᵢₖωⱼₖ + σⱼₖωᵢₖ`), both in
-`refs/`. `∇vᵢⱼ = ∂vᵢ/∂xⱼ` is a rate and `ΔF = I + Δt·∇v` (`deform.jl`), so `½(ΔF − ΔFᵀ) = Δt·w`
+`reference/library/`. `∇vᵢⱼ = ∂vᵢ/∂xⱼ` is a rate and `ΔF = I + Δt·∇v` (`deform.jl`), so `½(ΔF − ΔFᵀ) = Δt·w`
 is the increment `elast!` needs without taking `Δt`, from the same `ΔF` as the strain increment.
 It stays exact on the in-plane D×D block: `Δω` has no out-of-plane entries and the 2D stress has
 no out-of-plane shear. The stored `mpts.s.ωᵢⱼ` (the rate, written but never read) is unchanged.

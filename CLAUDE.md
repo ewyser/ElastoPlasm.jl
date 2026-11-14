@@ -98,7 +98,7 @@ host) as `solver.backend.exec`, activated (`activate!`); `exec_backend(solver)` 
   fixing in place on an unrelated branch.**
 - Specialized subagents (`.claude/agents/`, invoke explicitly via the Agent tool):
   `agent-user` (usability/DX audit), `agent-mpm-specialist` (MPM/geomechanics science
-  correctness against published literature in `../refs/`, by topic),
+  correctness against published literature in `../../reference/library/`, by topic),
   `agent-computer-science-specialist` (Julia dispatch/KernelAbstractions/StaticArrays/
   CUDA performance). Each is read-only — reports findings rather than editing code.
   For a decision spanning more than one of these lenses, invoke `agent-arbiter`

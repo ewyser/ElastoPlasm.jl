@@ -4,7 +4,7 @@
 
 The cohesion random field (`GRFS_gauss`, `init/mpts/GRF.jl`) had three defects relative to its
 source, Räss, Kolyukhin & Minakov (2019), *Computers & Geosciences* 131:158-169
-(`refs/articles/grf/rass-etal-2019-efficient-parallel-random-field.pdf`):
+(`reference/library/articles/grf/rass-etal-2019-efficient-parallel-random-field.pdf`):
 
 1. **Halved coordinates.** The phase used grid step `dx = 0.5·Δx/ni`, while particles sit `Δx/ni`
    apart, so the field was evaluated at half the physical coordinates. `dy`/`dz` also used the
