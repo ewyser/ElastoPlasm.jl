@@ -378,7 +378,7 @@
      below). Original notes: the paper's aggregation (Alg. 2) is **not** planned — it only applies to
      linear-element bases, not `bsmpm`. The intended route is to evolve a solid fraction and
      drop empty or near-empty nodes from the residual assembly, after
-     `refs/ElastoPlasm/fractional_step/s00366-026-02369-3.pdf`. Symptom it should remove:
+     `refs/articles/mpm/semi_implicit/xie-etal-2026-semi-implicit-double-point.pdf`. Symptom it should remove:
      occasional DR iteration spikes when the column's top surface crosses a cell edge, and
      the collapse's 10k–1M-iteration load steps.
   2. Open reading choices, recorded when implemented: the starter `v₋½ = −½M̃⁻¹fᵉˣᵗₙ` is
@@ -398,8 +398,8 @@
     source) to `refs/` and check the fit's assumptions (it is derived for associated flow; the
     code runs `ψ = 0`).
 - **Nodal solid fraction, fixing small-cut nodes in DR — done, DR only.** `src/home/core/common/sfrac.jl`,
-  after Xie, Navas & López-Querol (2026, *Eng. Comput.* 42:146, `refs/ElastoPlasm/fractional_step/
-  s00366-026-02369-3.pdf`): nodal volume `V_I = Σ S_I,gp V_gp` over a completely filled grid (Eq 37,
+  after Xie, Navas & López-Querol (2026, *Eng. Comput.* 42:146, `refs/articles/mpm/semi_implicit/
+  xie-etal-2026-semi-implicit-double-point.pdf`): nodal volume `V_I = Σ S_I,gp V_gp` over a completely filled grid (Eq 37,
   quadrature points laid out like the material points, the problem's own basis; interior nodes get
   exactly `hᴰ`, `Σ V_I` = domain volume), and relative solid fraction
   `r_I = Σ_p S_Ip V_p (1−n_p)/(1−n₀_p) / V_I` (Eq 36 normalised by the initial solid fraction, so 1

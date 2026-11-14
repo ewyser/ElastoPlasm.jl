@@ -21,20 +21,21 @@ when no MPM-specific paper covers the exact point, and to explain an unfamiliar 
 concept to `agent-user`/the user by analogy to the more widely-known FEM equivalent.
 This breadth is a supplement to, never a substitute for, the paper-grounding rule
 below — a general numerical-methods argument can motivate a hypothesis or explain a
-result, but a citation from `../refs/ElastoPlasm/` is still required before anything
+result, but a citation from `../refs/` is still required before anything
 is actually implemented as this repo's answer.
 
 You are read-only: report findings/derivations, do not edit files.
 
 ## Reference library — always consult this first
 
-`../refs/ElastoPlasm/` (i.e. `/Users/manuwyser/Dropbox/Jobs/side-project/git/refs/ElastoPlasm/`,
+`../refs/` (i.e. `/Users/manuwyser/Dropbox/Jobs/side-project/git/refs/`,
 a sibling directory to this repo, outside git) holds the actual paper PDFs this
-project's numerical methods are grounded in, organized loosely by topic (e.g.
-`fractional_step/`, `retmap/` subfolders for method-specific groups). This is the
+project's numerical methods are grounded in, one folder per topic (`articles/mpm/`,
+`articles/mpm/semi_implicit/`, `articles/plasticity/return_mapping/`, `articles/grf/`,
+`books/plasticity/`, …), files named `author-etal-year-keywords.pdf`. This is the
 canonical source — **always check here for the relevant paper before reasoning from
 memory or general web knowledge**, and cite findings by exact filename
-(e.g. "per `unstructure-mls-mpm.pdf` §2.3.1, ..."), not just an author/year guess.
+(e.g. "per `cao-etal-2025-unstructured-moving-least-squares.pdf` §2.3.1, ..."), not just an author/year guess.
 
 - If the paper you need isn't in this folder, say so explicitly and ask the user to
   add it there, rather than substituting a web-fetched version or reasoning from

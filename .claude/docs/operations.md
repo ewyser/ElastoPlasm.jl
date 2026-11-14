@@ -568,7 +568,7 @@ knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs
   `covariance` `"gaussian"` or `"exponential"`; `param`: standard deviation `σ`, per-axis correlation lengths
   `Iₓ`, harmonics `Nₕ`, max wave number `kₘ`). Evaluated at the material points' own coordinates
   by `property_field`/`random_field` (`init/mpts/GRF.jl`), following Räss et al. (2019), in
-  `refs/ElastoPlasm/grf/`.
+  `refs/articles/grf/`.
 - `material` — `elastic` (`"hencky"`/`"improved_hencky"`/`"hypoelastic"` — picks both
   the strain kinematics and the elastic law, see `AbstractElasticLaw` in `lagrangian.jl`;
   `"hypoelastic"` is the small-strain Jaumann-rate path, the two Hencky laws are finite

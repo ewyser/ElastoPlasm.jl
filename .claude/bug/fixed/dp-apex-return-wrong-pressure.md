@@ -38,5 +38,5 @@ Deferred, not fixed: at the apex the `ϵpII` increment carries only the tensile 
 two-surface corner return would add the shear-flow part `√(1/3)·Δλˢ`, `Δλˢ = τII/(2Gc)`, which
 makes `Δλ` jump from ~1e-2 just below the apex to ~1e-7 just above it. That rests on
 multi-surface (Koiter) corner-return theory, e.g. de Souza Neto, Perić & Owen 2008 §8.3, which
-is not in `refs/`, so it waits until that source is added. `Borja_2013.pdf` was checked; it only
+is not in `refs/`, so it waits until that source is added. `refs/books/plasticity/borja-2013-plasticity-modeling-computation.pdf` was checked; it only
 covers π-plane corners.
