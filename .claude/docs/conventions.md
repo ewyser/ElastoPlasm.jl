@@ -29,7 +29,9 @@
 - **Keep things independent of each other wherever possible** (the user's standing goal): a part knows only what it
   needs, and the direction of what may know what is explicit. EasyDraw knows nothing of ElastoPlasm; a `Layout` knows
   no values; `Settings` hold values by zone name with no meaning given to them; a `Case` (EasyDraw's) checks only that
-  the two agree; ElastoPlasm gives the values their meaning (`case_physics`, `Solver(case)`); a `Solver` holds nothing
+  the two agree; EasyDraw's description (`src/description/`, since `feat-continuum`) gives the shared keys
+  (`material.*`, `fields.*`, `evolution.*`) a meaning no method depends on (a constitutive model is a name and its
+  parameters, `Model`), and knows no method; ElastoPlasm gives the values their meaning (`case_physics`, `Solver(case)`); a `Solver` holds nothing
   of a case. In EasyDraw's window, `Geometry` knows no values and `Values` know zones only by id; a page knows the
   parts it edits or shows; the frame knows no page; which pages a window has is the opening function's choice. A new
   page is a type, its methods and a QML file in `src/pages/<page>/`, nothing elsewhere.

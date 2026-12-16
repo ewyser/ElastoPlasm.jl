@@ -2,7 +2,8 @@
 
 What is solved (a `Case`, EasyDraw's: a layout with its settings) and how (a `Solver`) meet in the `Problem`, which a
 `Simulation` runs. EasyDraw describes a model for any solver and gives its values no meaning; ElastoPlasm reads them
-(`case_physics`, `Solver(case)`). The solver holds nothing of a case, so one solver solves several cases of its
+(`case_physics`, `Solver(case)`). (EasyDraw's description, `Continuum`/`Evolution`, gives the shared keys a meaning
+for any method; ElastoPlasm moves onto it in Phase 4 of `feat-continuum`, which replaces this diagram.) The solver holds nothing of a case, so one solver solves several cases of its
 dimension; the case's physics reaches the problem only through `Problem(case, solver)`, and after setup the problem's
 own types carry it (`laws(mpts)`).
 

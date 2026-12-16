@@ -37,7 +37,10 @@ position; it is NOT picked up automatically the way `home/` files are.
 `lib/EasyDraw/` is EasyDraw.jl (https://github.com/ewyser/EasyDraw.jl), a package and repository of its own,
 included here as a **git submodule**, usable without ElastoPlasm (a friend's finite-difference
 code, finite elements): the shapes and `Zone`, layouts, the drawing window (QML, a dependency loaded by the first window),
-sampling and the partition for Gmsh. A change to EasyDraw is committed and pushed in `lib/EasyDraw` (its repository),
+sampling and the partition for Gmsh, and since `feat-continuum` a method-independent description of a problem, copied
+from PFEMlasm (`src/description/`: `Continuum`, `Evolution`, read by `case_continuum`/`case_evolution` with
+`description_catalog()`, merged with a host's by `merge_catalogs`; ElastoPlasm does not read it yet, see "A shared
+description" in `planned-improvements.md`). A change to EasyDraw is committed and pushed in `lib/EasyDraw` (its repository),
 then ElastoPlasm commits the new submodule commit (`git add lib/EasyDraw`); see "Working with the submodules"
 in `.claude/docs/gotchas.md`. ElastoPlasm depends on it by path (`Pkg.develop`, recorded in
 the Manifest; Julia 1.10 has no `[sources]`) and is one host of its window (`get_catalog`, `case_hooks`); a

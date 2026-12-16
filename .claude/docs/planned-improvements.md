@@ -343,6 +343,9 @@
   and a later zone deleted or moved leaves a gap; a "cut again"/"merge back" action would cover both. Trackpad pinch
   and the middle button were checked only through the Julia logic (`wheel!`, `press!(…; pan)`), not on hardware.
 - **EasyDraw (`lib/EasyDraw`), possible follow-ups:** its own repository is done (EasyDraw.jl, a submodule here),
+  `feat-continuum` adds the description (not yet on EasyDraw's `main`); with six tabs (Boundaries and Workflow shown)
+  the last tab's label ("Create") is cut at the panel's edge (seen in the offscreen shots, likely in PFEMlasm too);
+  zone values may be number lists since `fields.v0` (the window parses them as typed, no validator);
   with a documentation site (`docs/`, published from `main` once GitHub Pages serves its `gh-pages` branch);
   a `Field`'s `show_if` hides zone properties and run settings but not option rows (the README said every field; the
   docs now say what the code does): decide whether options should follow it;

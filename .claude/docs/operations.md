@@ -161,7 +161,8 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   overrides), `[evolution.sides]`, one table per option section, `[material]` (the laws), `[basis]`, … (booleans, numbers and number lists as such, other
   values as their `get_option()` label, quantities by key; `option_value` maps back and accepts any number for a numeric
   option), `[run]` (with `thermal`). The parts `case` and `evolution` are interim: the shared description
-  (Phase 3 of `feat-continuum`) gives the material its own part. Geometry and settings can also be files of their own
+  (EasyDraw's `description_catalog()`, Phase 3 of `feat-continuum`) has its keys under `material.*`, `fields.*`,
+  `evolution.*`, which the examples' files take in Phase 4 step 2. Geometry and settings can also be files of their own
   (`save_layout(file, case.layout)`, `save_settings(file, case.settings)`, `load_case(geometry, settings)`). A file of
   the format before (`[domain]`, `[[zone]]`, `[settings.*]`), or of the one before that (values inline in `[[zone]]`,
   top-level `[sides]` …), still loads, through EasyDraw. `load_case` refuses a case file of the older format (`bcs`,
