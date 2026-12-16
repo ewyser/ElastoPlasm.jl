@@ -1,0 +1,29 @@
+[space]
+L = [1.0, 1.0]
+nel = [20, 20]
+ni = 2
+
+    [[space.zone]]
+    centre = [0.25, 0.25]
+    name = "disk 1"
+    radius = 0.1
+    shape = "ball"
+    [[space.zone]]
+    centre = [0.75, 0.75]
+    name = "disk 2"
+    radius = 0.1
+    shape = "ball"
+
+[case.zone."disk 1"]
+v = [7.424621202458749, 7.424621202458749]
+
+[case.zone."disk 2"]
+v = [-7.424621202458749, -7.424621202458749]
+
+[run]
+folder = "collision"
+lstps = 10
+te = 10.0
+tep = 5.0
+tg = 10.0
+workflow = "elastodynamic! + elastoplastic!"

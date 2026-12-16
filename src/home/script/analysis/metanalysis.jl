@@ -3,14 +3,14 @@ using Suppressor,Statistics
 export metanalysis
 
 """
-    prepare_simulations!(L, nel, fid, paths) -> Int
+    prepare_simulations!(nel, fid, paths) -> Int
 
 Prepare mesh and material points for all simulation configurations.
 
 # Returns
 - `nsim`: Total number of simulations prepared
 """
-function prepare_simulations!(L, nel, fid, paths)
+function prepare_simulations!(nel, fid, paths)
     basis, elastics, trfrs = ["mlsmpm","bsmpm","gimpm","smpm"], ["hencky", "hypoelastic"], ["std", "tpic", "apic"]
     sim, nsim = 1, length(basis) * length(elastics) * length(trfrs)
 
@@ -42,7 +42,7 @@ function prepare_simulations!(L, nel, fid, paths)
                     what = ["epII"],
                 )
                 @suppress begin
-                    _ = setup(slump(L, nel; folder="$fid/sim_$sim", basis=basis, material=material, stab=stab, plot=plot))
+                    _ = setup(slump(nel; folder="$fid/sim_$sim", basis=basis, material=material, stab=stab, plot=plot))
                 end
                 next!(prog; desc="Preparing simulation(s) $sim/$nsim...")
                 sim += 1
@@ -249,13 +249,12 @@ function run_postprocess_loop(outputs, root)
 end
 
 """
-    metanalysis(L::Vector{Float64}, nel::Vector{Int64}; fid::String=...) -> Nothing
+    metanalysis(nel::Vector{Int64}; fid::String=...) -> Nothing
 
 Perform metanalysis across multiple slump simulations with varying deformation frameworks and transfer schemes.
 
 # Arguments
-- `L::Vector{Float64}`: Domain dimensions.
-- `nel::Vector{Int64}`: Number of elements in each dimension.
+- `nel::Vector{Int64}`: Number of elements in each dimension (the slump's case file sets the domain).
 - `fid::String`: (Optional) File or run identifier (default: script filename).
 
 # Returns
@@ -263,20 +262,19 @@ Perform metanalysis across multiple slump simulations with varying deformation f
 
 # Example
 ```julia
-metanalysis([64.0, 16.0], [40, 10]; fid="slump_meta")
+metanalysis([40, 10]; fid="slump_meta")
 ```
 
 # Notes
 - Tests all combinations of deformation frameworks (finite/infinitesimal) and transfer schemes (std/tpic/apic)
 - Computes and plots ensemble average of the field(s) selected interactively in `postprocess_fields`
 """
-function metanalysis(L, nel; fid::String=first(splitext(basename(@__FILE__))))
-    @assert length(L) == length(nel) "L and nel must have same length"
+function metanalysis(nel; fid::String=first(splitext(basename(@__FILE__))))
     root = mkpath(joinpath(self.sys.dump, fid))
     # Prepare and execute simulations if not already done
     if isempty(readdir(root))
         # 1. Preparation
-        nsim = prepare_simulations!(L, nel, fid, root)
+        nsim = prepare_simulations!(nel, fid, root)
         # 2a. Calculation
         meta_path = joinpath(self.sys.dump, fid)
         outputs = execute_simulations(meta_path, nsim)

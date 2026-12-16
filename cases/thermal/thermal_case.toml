@@ -1,0 +1,37 @@
+[space]
+L = [64.1584, 16.0396]
+nel = [40, 10]
+ni = 2
+
+    [[space.zone]]
+    hi = [64.1584, 16.0396]
+    lo = [0.0, 0.0]
+    name = "material"
+    shape = "block"
+
+[evolution.sides]
+bottom = "fixed"
+left = "fixed"
+right = "fixed"
+top = "fixed"
+
+[basis]
+C_pf = 1.0
+domain = "stretch"
+trsfr = "std"
+which = "bsmpm"
+
+[plot]
+dpi = 300
+freq = 1.0
+status = true
+what = ["T"]
+
+[run]
+folder = "thermal"
+lstps = 10
+te = 5.0
+tep = 0.0
+tg = 5.0
+thermal = true
+workflow = "elastodynamic! + elastoplastic!"

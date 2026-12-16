@@ -24,7 +24,7 @@
         @test EP.get_τII(EP.KirchhoffStress(p, dev)) ≈ ξ + η * p + Hv * Δλ  # on the cone plus the overstress (P = −p)
     end
     @testset "capped Drucker–Prager" begin
-        c   = slump([64.1584, 16.0396], [8, 2]; plot=(; status=false), material=(; plastic="DPC"))   # cohesive: c₀ 20, cᵣ 4 kPa
+        c   = slump([8, 2]; plot=(; status=false), material=(; plastic="DPC"))   # cohesive: c₀ 20, cᵣ 4 kPa
         cmp = Problem(c, Solver(c)).mpts.s.cmp[1]
         @test cmp isa CappedDruckerPrager && cmp.pT == 0.0
         g   = EP.cap_geometry(cmp.ϕ₀, cmp.ψ₀, cmp.c₀, cmp.pT)

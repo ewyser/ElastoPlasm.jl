@@ -1,24 +1,12 @@
 export thermal
 
 """
-    thermal(L, nel; folder="thermal", kwargs...) -> Case
+    thermal(nel=nothing; folder=nothing, kwargs...) -> Case
 
-Heat conduction: the whole domain filled with material at the initial temperature, every side
-`:fixed`, the thermal phase on, plotting the temperature. `kwargs` are solver options over those
-defaults.
-
-```julia
-jld2 = setup(thermal([16.0, 16.0], [80, 80]))
-execute!(jld2; workflows=[thermodynamic!])
-```
+Heat diffusing out of a 64.16 × 16.04 m block of material filling the domain, its sides held at their temperature,
+read from its case file (`example_file("thermal")`, see [`load_example`](@ref)); run by `thermodynamic!`. `nel`
+changes the grid (40 × 10 cells in the file); `kwargs` are solver options merged over the file's.
 """
-function thermal(L, nel; folder::String="thermal", kwargs...)
-    D = length(L)
-    solver = merge((;
-            basis = (; get_default().basis..., which = "bsmpm"),
-            bcs   = (; dirichlet = fill(:fixed, D, 2)),
-            plot  = (; status = true, freq = 1.0, dpi = 300, what = ["T"]),
-        ), (; kwargs...))
-    layout = Layout(; L, nel, ni=2, zones=[Zone("material", Block(zeros(D), L))])
-    return Case(layout, case_settings(; thermal=true, solver, run=(; folder, te=5.0, tg=5.0, tep=0.0)))
+function thermal(nel=nothing; kwargs...)
+    return load_example("thermal", nel; kwargs...)
 end

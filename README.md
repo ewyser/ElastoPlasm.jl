@@ -60,8 +60,7 @@
     julia> using ElastoPlasm
     ┌ Welcome to ϵlastσPlasm 👻 v0.4.2
     │ New comer ? Try slumping out
-    │   L,nel = [64.1584,64.1584/4.0],[40,10];
-    │   jld2  = setup(slump(L,nel;cli()...));
+    │   jld2  = setup(slump(;cli()...));
     └   execute!(jld2);
 
     julia> 

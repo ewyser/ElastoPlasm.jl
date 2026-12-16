@@ -4,16 +4,15 @@ Typical end-to-end run (this is also the standard smoke test after any refactor)
 
 ```julia
 using ElastoPlasm
-L,nel = [64.1584, 64.1584/4.0], [40,10]          # domain size, element counts (2D here; 3 entries = 3D)
-jld2  = setup(slump(L, nel; cli()...))   # Case + Solver → Problem → Simulation, saved; the .jld2 path
+jld2  = setup(slump(; cli()...))         # the slump's case file → Case + Solver → Problem → Simulation, saved; the .jld2 path
 execute!(jld2)                                       # runs its workflows, written back after each
                                                      # (execute(jld2) runs a copy, returns it, leaves the file)
 p     = load_simulation(jld2).problem              # the post-run Problem: p.mpts, p.mesh, ...
 # or entirely in memory, no .jld2:
-case  = slump(L, nel; cli()...)
+case  = slump([80, 20])                  # another grid (cells per axis), the same geometry
 sim   = execute!(Simulation(Problem(case, Solver(case))); workflows=[elastodynamic!, elastoplastic!])
 # one case, another solver: its numerics overridden, the physics as it is
-case  = slump(L, nel)
+case  = slump()
 jld2  = setup(case, Solver(case; basis=(; which="gimpm"), run=(; te=5.0)); folder="slump_gimp")
 ```
 
@@ -23,33 +22,37 @@ code) meet in `Problem(case, solver)` (mpts, mesh, basis, time, solver), which `
 its files go). The solver keeps nothing of the case: one solver solves several cases of its dimension, each written to
 its own folder (`case_folder`). A `.jld2` is a saved `Simulation`. See the diagram in `architecture.md`.
 
-- Every example is a **case constructor**: `slump(L, nel; kwargs...)` returns a `Case` (see
-  "Describing a case" below), and `setup(slump(...))` builds and saves it
-  (`src/home/script/example/*.jl`; the `*_problem` wrappers are gone). `kwargs` are solver options, passed over each example's own
-  defaults (a section given replaces the example's section, then `solver_instr` merges it per field over
-  `get_default()`). Write a new example as a case constructor too.
-- `slump`: two polygons, the slope (`z = 0.625 Lx − 1.25 x`, up to the highest sub-cell boundary
-  below `lz = 12.8`, i.e. whole sub-cells, as the old `get_slump` kept them) and the base layer below
-  `0.3 lz` (`phi = 7.5°`, three times warmer); 2D or 3D (extruded along y). Viscoplastic by default,
-  `stab.eta_vp = 1.0e4` Pa·s (the example's own, not `get_default()`'s 0; a `stab` given merges over it field by field):
-  the user's choice once non-local regularization was dropped, see "Capped Drucker–Prager and viscoplasticity on the
-  slump" in `planned-improvements.md`. `slump(L, nel; cli()...)` keeps it (`cli()` returns only what is chosen).
-- `collapse(nel; kwargs...)`: a dry granular Drucker–Prager block `[0, w0] × [0, h0]` released
-  under gravity, as MaterialPointSolver.jl's `2d_collapse.jl` reference
-  (`LandslideSIM/Archive_MaterialPointSolver.jl_paper`): domain, block and material (`ρ0`, `E`, `ν`,
-  `ϕ`, `c0 = cr`) match it, `nel` is what normally varies; `:fixed` (no-slip) base, needed for the
-  material to pile up. **Not to be confused with `column`**, the elastic self-weight column
-  convergence test (`test_column.jl`); see `.claude/bug/fixed/test-collapse-renamed-and-fixed.md`.
-- `block(nel=[64,36]; kwargs...)` is the 8 × 8 m self-weight block of Sutcliffe et al. (2026)
-  §4.3, a `collapse` with the paper's values as overridable defaults (von Mises `c0 = 20 kPa` Lode
-  reading, smooth base, GIMP). Its run workflow is `"elastoquasistatic!"` (so an implicit solver;
-  `collapse` takes a `workflow` keyword): `execute!(jld2)` runs it elastic with `g = 9.81`; with the
-  paper's gravity, `elastoquasistatic!(a...; lstps=10, G=10.0, plastic=false|true)`; elastic, the base
-  pressure is 37.7 kPa (~16 s).
-- `column(nel, ν, E, ρ0, l0)`: one `Block` up to `l0` in a `1.25 l0` domain one element wide,
+- **Every example is a case file** (branch `feat-continuum`; the user: "having slump_case.toml instead of
+  functions"): `cases/<name>/<name>_case.toml` (`example_file(name)`), and its function a loader of it,
+  `slump(nel=nothing; width, folder, workflow, kwargs...)` → `Case` (`load_example`, `src/home/script/example/`):
+  `nel` changes the grid, not the geometry (three entries and a `width` extrude a 2D example along y); `kwargs` are
+  solver options merged over the file's field by field (`merge_options`; `bcs` sets the sides); `folder`, `workflow`
+  the run settings. Edit an example in its file (by hand, or `draw_case(load_case(example_file("slump")))`).
+  `cases/make_cases.jl` records how the files were written from the functions they replaced (it needs that older
+  ElastoPlasm). Every example's setup is bit-identical to the function's, but the fine slump (below). Until then each
+  example was a function building its case in code, with `L` and the material as arguments; `column` still is one.
+- `slump`: 64.16 × 16.04 m, two polygons, the slope (`z = 0.625 Lx − 1.25 x` up to 12.03 m, the highest sub-cell
+  boundary below 12.8 m on 40 × 10 cells) and the base layer below 3.84 m (`phi = 7.5°`, three times warmer).
+  **The geometry no longer follows the grid**: the function put the slope's top on each grid's sub-cell lattice, so
+  `slump(L, [80, 20])` had a slope 0.4 m higher (2,506 points) than `slump([80, 20])` (2,450, `test_setup`'s one
+  reference change); a mesh comparison now compares one slope. Viscoplastic, `stab.eta_vp = 1.0e4` Pa·s (in its file,
+  not `get_default()`'s 0; a `stab` given merges over it field by field): the user's choice once non-local
+  regularization was dropped, see "Capped Drucker–Prager and viscoplasticity on the slump" in
+  `planned-improvements.md`. `slump(; cli()...)` keeps it (`cli()` returns only what is chosen).
+- `collapse(nel)`: a dry granular Drucker–Prager block `[0, 0.2] × [0, 0.1]` m released under gravity in a
+  0.92 × 0.22 m domain, as MaterialPointSolver.jl's `2d_collapse.jl` reference
+  (`LandslideSIM/Archive_MaterialPointSolver.jl_paper`): domain, block and material (`ρ0`, `E`, `ν`, `ϕ`,
+  `c0 = cr = 0`) match it; `:fixed` (no-slip) base, needed for the material to pile up. **Not to be confused with
+  `column`**, the elastic self-weight column convergence test (`test_column.jl`); see
+  `.claude/bug/fixed/test-collapse-renamed-and-fixed.md`.
+- `block(nel)`: the 8 × 8 m self-weight block of Sutcliffe et al. (2026) §4.3 (von Mises `c0 = 20 kPa` Lode
+  reading, smooth base, GIMP, 64 × 36 cells, h = 0.25 m, in its file). Its run workflow is `"elastoquasistatic!"` (so
+  an implicit solver): `execute!(jld2)` runs it elastic with `g = 9.81`; with the paper's gravity,
+  `elastoquasistatic!(a...; lstps=10, G=10.0, plastic=false|true)`; elastic, the base pressure is 37.7 kPa (~16 s).
+- `column(nel, ν, E, ρ0, l0)`, still a function: one `Block` up to `l0` in a `1.25 l0` domain one element wide,
   gravity ramped over `tg = ⌈40 · 2l0/c⌉`; 2D, or 3D with `nel = [1, 1, nz]` (impossible before `Case`).
-  `thermal`: the whole domain, `thermal = true`, fixed sides. `collision`:
-  two `Ball`s moving towards each other.
+  `thermal`: the whole 64.16 × 16.04 m domain, `thermal = true`, fixed sides. `collision`: two `Ball`s moving towards
+  each other in 1 × 1 m.
 - The old `get_slump`/`get_collapse`/`get_column`/`get_thermal`/`get_collision` generators,
   `material_fields`, `setup_problem` and `setup_material_constants` are gone: a shape no polygon,
   block or ball describes is a `Region(x -> …)` zone, so there is one construction path.
@@ -152,13 +155,16 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   quadrature points). `mpts_populate(props; ni)` gives the candidate positions both use.
 - **TOML** (`save_case`/`load_case`): a case file is its layout's file with its settings (EasyDraw's
   `save_layout(file, layout, settings)`, `load_layout` + `load_settings`), SI throughout (φ in radians): the geometry
-  at the top level, `[domain]` (`L`, `nel`, `ni`) and `[[zone]]` (name, `shape = "polygon"`/`"block"`/`"ball"`); the
-  settings under `[settings]`: `[settings.zones.<name>]` (each zone's constants), `[settings.defaults]` (the material
-  overrides), `[settings.sides]`, `[settings.options.<section>]` (booleans, numbers and number lists as such, other
+  **by part** (EasyDraw's format since `feat-continuum`, from PFEMDraw): `[space]` (`L`, `nel`, `ni`) with
+  `[[space.zone]]` (name, `shape = "polygon"`/`"block"`/`"ball"`); each value in the table of its key's first part,
+  a key without a dot in the part `case`: `[case.zone.<name>]` (each zone's constants), `[case.defaults]` (the material
+  overrides), `[evolution.sides]`, one table per option section, `[material]` (the laws), `[basis]`, … (booleans, numbers and number lists as such, other
   values as their `get_option()` label, quantities by key; `option_value` maps back and accepts any number for a numeric
-  option), `[settings.run]` (with `thermal`). Geometry and settings can also be files of their own
+  option), `[run]` (with `thermal`). The parts `case` and `evolution` are interim: the shared description
+  (Phase 3 of `feat-continuum`) gives the material its own part. Geometry and settings can also be files of their own
   (`save_layout(file, case.layout)`, `save_settings(file, case.settings)`, `load_case(geometry, settings)`). A file of
-  this branch's earlier format (values inline in `[[zone]]`, top-level `[sides]` …) still loads, through EasyDraw. `load_case` refuses a case file of the older format (`bcs`,
+  the format before (`[domain]`, `[[zone]]`, `[settings.*]`), or of the one before that (values inline in `[[zone]]`,
+  top-level `[sides]` …), still loads, through EasyDraw. `load_case` refuses a case file of the older format (`bcs`,
   `[material]`, `[solver]`, φ in degrees; the user chose dropping them over a converter): set it up again from its
   example. Every example rebuilds identically from its file (each array of the problem).
 - **Checks:** `check_case(case)`, the geometry and physics: an error (no material points), warnings (zone outside
@@ -176,7 +182,7 @@ save_case("layers.toml", case); case = load_case("layers.toml")
 ```julia
 using ElastoPlasm
 case = draw_case()                       # opens on the Layout step, blocks until Create…; returns a Case
-case = draw_case(slump([64.16, 16.04], [40, 10]))   # edit a case
+case = draw_case(slump())                # edit a case
 case = draw_case("layers.toml")          # or a case file
 execute!(setup(case))
 ```
@@ -310,18 +316,21 @@ execute!(setup(case))
   deleting it, `set_picked!`/`remove_picked!`, which move or delete it in every zone sharing it, through
   undo; the vertices are not listed), **Physics** (the settings' `zones`, `defaults` and `sides`: the selected zone's
   values, the catalog's zone properties, for ElastoPlasm c₀, cᵣ [kPa], φ [°], T, E [MPa], ν, ρ₀, φ hidden when the options
-  pick `material.plastic = "VM"` (its `show_if`); the defaults, editable (`set_default!`, the case's material; blank:
-  the catalog's); one drop-down per side, its kinds and colours the catalog's; on the canvas a click selects a zone
+  pick `material.plastic = "VM"` (its `show_if`), each with its default beside it (the case's material, else the
+  catalog's; since `feat-continuum`, PFEMDraw's page, the defaults have no rows of their own: `set_default!` remains,
+  not shown); the catalog's sections, each a check box unrolling its options and values; one drop-down per side, its kinds and colours the catalog's; on the canvas a click selects a zone
   and a drag pans, no shape is edited), **Options**, always shown (**Load catalog…** first, moved there from the domain:
-  the user's decision; "This catalog has no options." when it has none; then one row per catalog option, pages by the
-  first part of its key:
+  the user's decision; "This catalog has no options." when it has none; then one row per catalog option, every section
+  (the first part of its key) under its heading (a drop-down picked one section until `feat-continuum`):
   checkbox, name, drop-down; numeric fields take any typed value plus presets; picking or typing a
   value ticks the box, unticking restores the default; multi-selections such as `plot.what` are
   checkbox grids; for ElastoPlasm every `get_option()` field but `dtype.T0`/`bits` (the one `precision` choice sets
   them) and `solution` (it follows the workflow)) and **Create** (named Run until the user pointed out that a generic
   layout has no run: the catalog's run settings under a Run heading when it has some, a drop-down or a field
   each, shown by `show_if`: for ElastoPlasm the workflow, then `te`/`tg`/`tep` or the load steps; the host's checks
-  live, `check_case` for ElastoPlasm; then **Create…** and **Cancel**).
+  live, `check_case` for ElastoPlasm; then **Create…** and **Cancel**). Since `feat-continuum` two more pages come from
+  PFEMDraw: **Boundaries** (sides and groups of nodes picked on a host's mesh, `draw(case; mesh)`) and **Workflow** (the
+  settings' `sequence`, with a catalog's `sequence` fields); ElastoPlasm's window passes neither yet.
 - A picture to draw on (a scanned section or a map, any image Qt reads), drawn under the grid at an
   adjustable opacity (`Backdrop`: file, pixel size reported by a hidden QML `Image`, lower-left corner and
   width in metres, the height from the aspect). The Domain section starts with a choice, *Domain* (sized by
@@ -410,7 +419,7 @@ execute!(setup(case))
 ### Recording a run (HDF5 output)
 
 ```julia
-case = slump(L, nel; cli()..., plot=(; status=false),
+case = slump(; cli()..., plot=(; status=false),
                   output=(; status=true, every=0.5, what=(; point=(; solid=["u", "p", "epII"]))))
 jld2 = setup(case)
 execute!(jld2; workflows=[elastodynamic!, elastoplastic!])         # writes <name>_output.h5 beside the .jld2
@@ -458,7 +467,7 @@ plot_output(f, "point/solid/p"; frame=7); animate_output(f, "point/solid/p"); pl
 
 ```julia
 using CUDA, ElastoPlasm               # CUDA in the environment: UnifiedBackend's CUDA extension registers the GPU
-case = slump(L, nel; backend=(; select="device"))
+case = slump(; backend=(; select="device"))
 execute!(setup(case))      # elastodynamic!/elastoplastic! on the GPU; results back on the host
 ```
 
@@ -628,7 +637,7 @@ Two ways to change solver behaviour:
    `thermal_problem`'s and `test_basis.jl`'s `basis=(;which=...)` lost `trsfr`/`C_pf`;
    full sections, as most callers still pass, merge exactly as before.) Example:
    ```julia
-   setup(slump(L, nel; basis=(; which="gimpm", trsfr="apic"), stab=(; damping=0.1)))
+   setup(slump(; basis=(; which="gimpm", trsfr="apic"), stab=(; damping=0.1)))
    ```
 2. **Change the package-wide default** — edit the literal value in `get_default()`
    directly. Do this only for a genuine change of the shipped default behaviour, not
@@ -652,8 +661,8 @@ defaults (`slump`'s `stab.eta_vp`, `collapse`'s fixed base and laws) and then `g
 `slump` example got its own `eta_vp` it returned `get_default()`'s whole tree, which silently overrode every example's
 own defaults (e.g. `collapse(nel; cli()...)` lost its fixed base).
 
-- `cli()` (default, `ui=false`) — **non-interactive**, returns an empty `Dict`: `slump(L, nel; cli()...)` is
-  `slump(L, nel)`.
+- `cli()` (default, `ui=false`) — **non-interactive**, returns an empty `Dict`: `slump(; cli()...)` is
+  `slump()`.
 - `cli(ui=true)` — **interactive**: first a `MultiSelectMenu` to pick which top-level
   sections to configure, then a `RadioMenu`/`MultiSelectMenu` per leaf option (nested
   sections handled recursively; sections with a `status` field skip sub-prompts when

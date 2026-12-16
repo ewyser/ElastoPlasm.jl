@@ -1,0 +1,33 @@
+[space]
+L = [0.92, 0.22]
+nel = [40, 20]
+ni = 2
+
+    [[space.zone]]
+    hi = [0.2, 0.1]
+    lo = [0.0, 0.0]
+    name = "block"
+    shape = "block"
+
+[material]
+elastic = "hencky"
+plastic = "DP"
+
+[evolution.sides]
+bottom = "fixed"
+
+[case.defaults]
+E = 840000.0
+c0 = 0.0
+cr = 0.0
+nu = 0.3
+phi = 0.3455751918948773
+rho0 = 2650.0
+
+[run]
+folder = "collapse"
+lstps = 10
+te = 10.0
+tep = 5.0
+tg = 10.0
+workflow = "elastodynamic! + elastoplastic!"

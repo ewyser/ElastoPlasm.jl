@@ -217,7 +217,7 @@
         @test EP.solver_config(Solver(load_case(joinpath(dir, "mycase_case.toml")))) == EP.solver_config(gimp)   # as solved
     end
     @testset "containers adapt: host arrays and back, unchanged" begin
-        c = EP.slump([64.1584, 16.0396], [16, 4]; plot=(; status=false), basis=(; which="gimpm", trsfr="apic"))
+        c = EP.slump([16, 4]; plot=(; status=false), basis=(; which="gimpm", trsfr="apic"))
         p = Problem(c, Solver(c))
         for x ∈ (p.mpts, p.mesh, p.basis)                                                  # the array types are parameters
             y = EP.Adapt.adapt(Array, x)

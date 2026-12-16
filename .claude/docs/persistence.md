@@ -40,6 +40,12 @@ regenerate them with `setup(<example>_case(...))`.
 (`load_case`) and rebuilt without the `.jld2` (provenance; skipped with a warning when a zone is a
 `Region` predicate, which TOML cannot hold). The `.jld2` layout is unchanged.
 
+**Format change (case TOML), by part** (`feat-continuum`, EasyDraw ported from PFEMDraw): a case file's tables are
+parts: `[space]` (the domain, `[[space.zone]]`, `[[space.group]]`), each value in the table of its key's first part
+(`[case.zone.<name>]`, `[case.defaults]` for ElastoPlasm's keys, which have no dot; `[evolution.sides]`; one table per
+option section, `[material]`, `[basis]`, …; `[run]`). Files written before (`[domain]`, `[settings.*]`) still load.
+The examples' files (`cases/`) are in this format.
+
 **Case files since `refactor-case-in-easydraw`:** the format is unchanged, but a roller side is no longer written
 (`case_settings`; roller is what a side not set is), so the examples' files lost their all-roller `[settings.sides]`;
 read back, every one builds the same problem (each array, bit for bit). EasyDraw's `load_case` refuses a file with

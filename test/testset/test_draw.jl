@@ -26,7 +26,7 @@
         @test ED.field(c.options, "grf.param.Iₓ").kind == :numeric && ED.field(c.options, "basis.which").kind == :menu
         w = ED.field(c.options, "plot.what"); @test w.kind == :list && w.names[findfirst(==("epII"), w.values)] == "plastic strain"
         @test [f.key for f ∈ c.zone] == ["c0", "cr", "phi", "sigt", "T", "E", "nu", "rho0"] && all(f -> f.default == getfield(get_material(), Symbol(f.key)), c.zone)
-        @test ED.field(c.zone, "phi").show_if == Dict("material.plastic" => ["DP", "DPC"]) && c.side == "roller"
+        @test ED.field(c.zone, "phi").show_if == [Dict("material.plastic" => ["DP", "DPC"])] && c.side == "roller"
         @test [f.key for f ∈ c.run] == ["workflow", "te", "tg", "tep", "lstps"] && ED.field(c.run, "workflow").values == collect(EP.get_workflows())
         back = ED.read_catalog(ED.write_catalog(joinpath(mktempdir(), "c.toml"), d))                # as TOML
         @test all(k -> ED.field_dict.(getfield(back, k)) == ED.field_dict.(getfield(c, k)), (:zone, :options, :run))
@@ -44,7 +44,7 @@
         @test points(back) == points(case)                                                  # a block comes back as its rectangle
     end
     @testset "the window's points are the simulation's, to the bit" begin
-        for c ∈ (slump([64.1584, 16.0396], [40, 10]), EP.collapse([64, 36]), EP.collision([1.0, 1.0], [20, 20]),
+        for c ∈ (slump(), EP.collapse([64, 36]), EP.collision(),
                  mkcase(; L=[10.3, 7.1], nel=[13, 9], ni=3, zones=[Zone("ball", Ball([5.15, 3.55], 2.0))]),
                  mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("45°", Polygon([[0, 0], [4, 0], [0, 4]]))]))   # an edge through centres
             solver = Solver(; dim=2, plot=(; status=false))

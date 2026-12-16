@@ -1,0 +1,28 @@
+[space]
+L = [64.1584, 16.0396]
+nel = [40, 10]
+ni = 2
+
+    [[space.zone]]
+    name = "slope"
+    shape = "polygon"
+    vertices = [[0.0, 0.0], [64.1584, 0.0], [64.1584, 1.92], [30.543200000000002, 1.92], [22.455440000000003, 12.0297], [0.0, 12.0297]]
+    [[space.zone]]
+    name = "base"
+    shape = "polygon"
+    vertices = [[0.0, 0.0], [64.1584, 0.0], [64.1584, 1.92], [30.543200000000002, 1.92], [29.0072, 3.84], [0.0, 3.84]]
+
+[case.zone.base]
+T = 879.4499999999999
+phi = 0.1308996938995747
+
+[run]
+folder = "slump"
+lstps = 10
+te = 10.0
+tep = 5.0
+tg = 10.0
+workflow = "elastodynamic! + elastoplastic!"
+
+[stab]
+eta_vp = 10000.0

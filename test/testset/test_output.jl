@@ -35,7 +35,7 @@
             @test size(h["point/solid/u"]) == (2, p.mpts.nmp, 4) && size(h["point/solid/p"]) == (p.mpts.nmp, 4) &&
                   size(h["point/solid/dev"]) == (6, p.mpts.nmp, 4) && eltype(h["point/solid/p"]) == Float64
             @test h["point/base/x"][:, :, end] == reduce(hcat, p.mpts.x) && h["point/solid/p"][:, end] == getfield.(p.mpts.s.σᵢ, :p)   # last frame = saved state
-            @test read(HDF5.attributes(h)["nmp"]) == p.mpts.nmp && occursin("[[zone]]", read(HDF5.attributes(h)["case"]))
+            @test read(HDF5.attributes(h)["nmp"]) == p.mpts.nmp && occursin("[[space.zone]]", read(HDF5.attributes(h)["case"]))
             a = HDF5.attributes(h["point/solid/p"])                                # each field says what it is
             @test (read(a["name"]), read(a["unit"]), read(a["label"])) == ("pressure", "Pa", "\$p\$") &&
                   read(HDF5.attributes(h["frames/t"])["unit"]) == "s" && !haskey(HDF5.attributes(h["point/solid/u"]), "label")

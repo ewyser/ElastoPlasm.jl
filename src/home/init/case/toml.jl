@@ -74,11 +74,13 @@ solver's (those that differ from `get_default()`, as their `get_option()` labels
 with `folder`, so that `Solver(load_case(file))` is the same solver. The physics options (`material`, `grf`) are the
 case's.
 
-A case file holds, under `[settings]`: `[settings.zones.<name>]` (each zone's material constants or velocity `v`),
-`[settings.defaults]` (the material constants set), `[settings.sides]` (a boundary condition per side, roller where
-not set), `[settings.options.<section>]`, `[settings.run]` (`folder`, `te`, `tg`, `tep`, `workflow`, `lstps`, and
-`thermal` when true). EasyDraw's `load_case` reads it back, and refuses a file of ElastoPlasm's older format (`bcs`,
-`[material]`, `[solver]`, φ in degrees): set such a case up again from its example.
+A case file is written by part (EasyDraw's format since 2026-12-16): `[space]` (the domain and the zones' shapes),
+`[case.zone.<name>]` (each zone's material constants or velocity `v`), `[case.defaults]` (the material constants set),
+`[evolution.sides]` (a boundary condition per side, roller where not set), one table per option section
+(`[material]` for the laws, `[basis]`, `[stab]`, …), `[run]` (`folder`, `te`, `tg`, `tep`, `workflow`, `lstps`, and
+`thermal` when true). EasyDraw's `load_case` reads it back, and the format before (`[domain]`, `[settings.*]`) too; it
+refuses a file of ElastoPlasm's older format (`bcs`, `[material]`, `[solver]` beside `[domain]`, φ in degrees): set
+such a case up again from its example.
 
 # Throws
 - `ArgumentError`: when a zone is a `Region` predicate, which a file cannot hold.
@@ -90,6 +92,7 @@ function EasyDraw.save_case(file::AbstractString, case::Case, solver::Solver; fo
     options = Dict{String,Any}(k => v for (k, v) ∈ s.options if Symbol(k) ∈ get_physics_sections())
     merge!(options, option_labels(config_dict(numerics)))
     run = merge(Dict{String,Any}(s.run), config_dict(c.run), Dict{String,Any}("folder" => folder))
-    settings = EasyDraw.Settings(; zones=s.zones, defaults=s.defaults, sides=s.sides, options, run)
+    settings = EasyDraw.Settings(; zones=s.zones, defaults=s.defaults, sides=s.sides, options, run, groups=s.groups,
+                                   group_values=s.group_values, sequence=s.sequence)
     return save_case(file, Case(case.layout, settings))
 end

@@ -145,7 +145,7 @@ RadioMenu selections for each option.
 
 Only what is chosen is returned: the sections picked, nothing with `ui=false`. Everything else is left to the example
 (its own defaults, e.g. `slump`'s `stab.eta_vp`, `collapse`'s fixed base) and then to `get_default()`, so
-`slump(L, nel; cli()...)` is `slump(L, nel)`. (It returned `get_default()`'s whole tree until then, which overrode
+`slump(; cli()...)` is `slump()`. (It returned `get_default()`'s whole tree until then, which overrode
 every example's own defaults.)
 
 # Configuration Format
@@ -161,7 +161,7 @@ The function automatically:
 
 # Example
 ```julia
-jld2 = setup(slump(L, nel; cli(ui=true)...))
+jld2 = setup(slump(; cli(ui=true)...))
 # Presents interactive menus for:
 # - dtype (Float32/Float64)
 # - basis functions

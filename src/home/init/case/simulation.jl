@@ -19,7 +19,7 @@ solver solves other cases of its dimension (`Problem(other, solver)`).
 
 # Examples
 ```julia
-case = slump([64.16, 16.04], [40, 10])
+case = slump()
 a = Solver(case)                                   # as its settings say
 b = Solver(case; basis=(; which="gimpm"), run=(; te=5.0))
 execute!(setup(case, b))

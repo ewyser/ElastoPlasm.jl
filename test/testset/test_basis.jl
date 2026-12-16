@@ -50,7 +50,9 @@ function test_basis(n::Integer=4, m::Integer=4; which::Vector{String}=["bsmpm","
     @testset "+ test_basis($n,$m)" verbose = true begin
     for w ∈ which
       @testset "- basis/$(w)" begin
-        jld2  = setup(slump(L, nel; basis=(;get_default().basis...,which=w), plot=(;status=false,freq=1.0,dpi=300,what=[]), folder="test/basis_$(w)"))
+        case  = Case(Layout(; L, nel, ni=2, zones=[Zone("material", Block([0.0, 0.0], L))]),     # n × m unit cells, filled
+                     case_settings(; solver=(; basis=(; which=w), plot=(; status=false)), run=(; folder="test/basis_$(w)")))
+        jld2  = setup(case)
         problem = load_simulation(jld2).problem
         mesh  = problem.mesh
         mpts  = problem.mpts
