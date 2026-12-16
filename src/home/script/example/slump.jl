@@ -10,8 +10,7 @@ fills the sub-cells wholly below `lz` (the slope polygon's top is on the sub-cel
 are solver options (`get_default()`'s sections), e.g. `cli()...`; the random field `grf` perturbs the cohesion. The
 plasticity is regularized by default, `stab.eta_vp = 1.0e4` Pa·s (Popov et al. 2025): on this slump it keeps the peak
 plastic strain within 4% from 40×10 to 80×20 elements, where rate-independent plasticity grows by 45%. A `stab` given
-merges over it field by field, so `stab=(; eta_vp=0.0)` runs rate-independent (as does `cli()...`, whose `stab` carries
-`get_default()`'s `eta_vp = 0`).
+merges over it field by field, so `stab=(; eta_vp=0.0)` runs rate-independent.
 `setup(slump(…))` builds it and returns the `.jld2` path.
 
 ```julia

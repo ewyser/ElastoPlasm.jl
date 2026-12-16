@@ -33,8 +33,7 @@ its own folder (`case_folder`). A `.jld2` is a saved `Simulation`. See the diagr
   `0.3 lz` (`phi = 7.5°`, three times warmer); 2D or 3D (extruded along y). Viscoplastic by default,
   `stab.eta_vp = 1.0e4` Pa·s (the example's own, not `get_default()`'s 0; a `stab` given merges over it field by field):
   the user's choice once non-local regularization was dropped, see "Capped Drucker–Prager and viscoplasticity on the
-  slump" in `planned-improvements.md`. **`cli()...` passes `eta_vp = 0`** (its `stab` is `get_default()`'s whole
-  section), so the standard smoke test `slump(L, nel; cli()...)` runs rate-independent, as `test_setup`'s slumps do.
+  slump" in `planned-improvements.md`. `slump(L, nel; cli()...)` keeps it (`cli()` returns only what is chosen).
 - `collapse(nel; kwargs...)`: a dry granular Drucker–Prager block `[0, w0] × [0, h0]` released
   under gravity, as MaterialPointSolver.jl's `2d_collapse.jl` reference
   (`LandslideSIM/Archive_MaterialPointSolver.jl_paper`): domain, block and material (`ρ0`, `E`, `ν`,
@@ -55,8 +54,8 @@ its own folder (`case_folder`). A `.jld2` is a saved `Simulation`. See the diagr
   `material_fields`, `setup_problem` and `setup_material_constants` are gone: a shape no polygon,
   block or ball describes is a `Region(x -> …)` zone, so there is one construction path.
 - `cli()` (`src/home/api/solver/cli.jl`) parses interactive/CLI overrides for solver
-  config; `cli(; ui=true)` prompts interactively, `cli()` with no args picks defaults
-  non-interactively — pass its result as `kwargs...` into `slump` (not into `Solver(; …)`, which refuses its
+  config; `cli(; ui=true)` prompts interactively, `cli()` with no args returns nothing (the
+  example's and `get_default()`'s values apply) — pass its result as `kwargs...` into `slump` (not into `Solver(; …)`, which refuses its
   physics sections).
 - `Solver(; dim=2, kwargs...)` (`src/home/api/solver/build.jl`) merges
   user kwargs over `get_default()` (`solver_instr`), resolves the execution backend, and builds the
@@ -120,7 +119,7 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   - `bcs`: one `[lower upper]` row per axis, `:free`/`:roller`/`:fixed` (`bcs` passed among the solver options moves
     here), the settings' `sides` through `side_axes`: x `left`/`right`, z `bottom`/`top`, and with 3 rows y
     `front`/`back`; **a roller side is not written** (roller is what a side not set is), so no dimension is needed and
-    `cli()`'s 3-row all-roller default writes nothing in 2D; a 3-row matrix that is not all roller on a 2D layout is
+    `get_default()`'s 3-row all-roller default writes nothing in 2D; a 3-row matrix that is not all roller on a 2D layout is
     refused (`check_settings`: no front/back in 2D);
   - `solver`: option overrides, physics and numerics alike, the settings' `options` in their file form
     (`option_labels`; checked against `get_default()`; `case_physics` reads the physics as `laws` and `grf`,
@@ -647,17 +646,19 @@ holds, like the laws) goes into `get_physics_sections()` and a `Case` field inst
 
 ### Using `cli()`
 
-`cli(; ui::Bool=false)` turns `get_default()`'s config tree into a `Dict{Any,Any}` of
-kwargs suitable for splatting into `slump` as `cli()...` (not into `Solver(; …)`, which refuses its physics
-sections).
+`cli(; ui::Bool=false)` returns the options chosen, a `Dict{Any,Any}` of kwargs suitable for splatting into `slump` as
+`cli()...` (not into `Solver(; …)`, which refuses its physics sections). **Only what is chosen**: the example's own
+defaults (`slump`'s `stab.eta_vp`, `collapse`'s fixed base and laws) and then `get_default()` give the rest. Until the
+`slump` example got its own `eta_vp` it returned `get_default()`'s whole tree, which silently overrode every example's
+own defaults (e.g. `collapse(nel; cli()...)` lost its fixed base).
 
-- `cli()` (default, `ui=false`) — **non-interactive**, returns `get_default()`'s values
-  reshaped into the kwargs `Dict`. What you want for scripts/automated runs.
+- `cli()` (default, `ui=false`) — **non-interactive**, returns an empty `Dict`: `slump(L, nel; cli()...)` is
+  `slump(L, nel)`.
 - `cli(ui=true)` — **interactive**: first a `MultiSelectMenu` to pick which top-level
   sections to configure, then a `RadioMenu`/`MultiSelectMenu` per leaf option (nested
   sections handled recursively; sections with a `status` field skip sub-prompts when
-  answered `false`; `plot.what` gets multi-selection). Unselected sections fall back
-  to `get_default()`. Use only from a real terminal/REPL — blocks on
+  answered `false`; `plot.what` gets multi-selection). Only the selected sections are
+  returned; the others are the example's, then `get_default()`'s. Use only from a real terminal/REPL — blocks on
   `TerminalMenus.request`, never call from a non-interactive script or agent session.
 - To override specific options while using `cli()` for everything else, splat `cli()`
   first then override afterward — later kwargs win (a later section replaces the

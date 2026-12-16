@@ -140,7 +140,13 @@ The function recursively processes all configuration options and presents
 RadioMenu selections for each option.
 
 # Arguments
-- `ui::Bool=false`: If true, allows user to select which top-level options to configure; if false, uses defaults for all unselected options
+- `ui::Bool=false`: if true, asks which top-level sections to configure, then each of their options; if false, asks
+  nothing.
+
+Only what is chosen is returned: the sections picked, nothing with `ui=false`. Everything else is left to the example
+(its own defaults, e.g. `slump`'s `stab.eta_vp`, `collapse`'s fixed base) and then to `get_default()`, so
+`slump(L, nel; cli()...)` is `slump(L, nel)`. (It returned `get_default()`'s whole tree until then, which overrode
+every example's own defaults.)
 
 # Configuration Format
 Options are defined as tuples `("prompt text", [values])` or nested NamedTuple structures.
@@ -151,7 +157,7 @@ The function automatically:
 - Skips sub-options when `status = false` is selected
 
 # Returns
-- `Dict`: Configuration dictionary ready to be splatted as kwargs into `slump`/`Solver`.
+- `Dict`: the chosen sections, ready to be splatted as kwargs into `slump` (or another example).
 
 # Example
 ```julia
@@ -167,26 +173,19 @@ jld2 = setup(slump(L, nel; cli(ui=true)...))
 """
 function cli(; ui::Bool=false)
     default_config = get_default()
-    if !ui
-        kwargs = Dict{Any,Any}()
-        for (K, V) ∈ pairs(default_config)
-            kwargs[K] = process_cli_option(V, getfield(default_config, K), (K,))
-        end
-    else
+    kwargs = Dict{Any,Any}()
+    if ui
         # Process all options recursively
         @info """
         Starting interactive ϵlastσPlasm 👻 v$(get_version()) command-line interface (cli):
         - use arrow keys to navigate and Enter to select.
         """
-        kwargs    = Dict{Any,Any}()
         top_level = collect(keys(get_option()))
         menu      = MultiSelectMenu(string.(top_level), pagesize=length(top_level))
         selection = Set(top_level[i] for i ∈ request("Select simulation configuration option(s):", menu))
         for (K, V) ∈ pairs(get_option())
             if K ∈ selection
                 kwargs[K] = process_cli_option(V, getfield(default_config, K), (K,))
-            else
-                kwargs[K] = getfield(default_config, K)
             end
         end
     end
