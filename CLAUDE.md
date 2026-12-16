@@ -76,7 +76,7 @@ host) as `solver.backend.exec`, activated (`activate!`); `exec_backend(solver)` 
   The type diagram, field-by-field detail, transfer-scheme dispatch, and the explicit vs.
   dynamic_relaxation solver split: `.claude/docs/architecture.md`.
 - Config/behavior knobs (`basis.which`, `material.elastic`, `material.plastic`, `stab.locking`,
-  `nonloc.*`, ...) live on one `NamedTuple` built by `get_default()` and
+  `stab.eta_vp`, ...) live on one `NamedTuple` built by `get_default()` and
   merged per field (`merge_config`); the physics sections (`material`, `grf`, `bcs`) are a case's, the rest the
   solver's. Full reference and the standard end-to-end run:
   `.claude/docs/operations.md`.

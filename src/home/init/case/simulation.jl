@@ -4,7 +4,7 @@ export setup, case_workflows
     Solver(case; run=(;), overrides…) -> Solver
 
 How a case is solved, as its settings say: the numerical options (the option sections that are not physics: `dtype`,
-`basis`, `stab`, `nonloc`, `solution`, `plot`, `output`, `backend`) and the run settings (`workflow`, `te`, `tg`,
+`basis`, `stab`, `solution`, `plot`, `output`, `backend`) and the run settings (`workflow`, `te`, `tg`,
 `tep`, `lstps`), with the kernels built on them; `solution` follows the workflow (`"implicit"` for the quasi-static
 ones) unless set. The solver keeps nothing of the case: `Problem(case, solver)` builds the two together, and the same
 solver solves other cases of its dimension (`Problem(other, solver)`).

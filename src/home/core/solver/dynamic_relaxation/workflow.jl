@@ -7,7 +7,7 @@ Quasi-static self-weight loading by implicit dynamic relaxation (Sutcliffe et al
 Algorithm 1): gravity is applied in `lstps` uniform load steps, `g = (k/lstps)·G` at step
 `k`, each solved to `‖R‖/‖fᵉˣᵗ‖ < tol` by `relax!`. Returns the DR iteration count of each
 load step. `plastic=true` adds the `material.plastic` return mapping inside every DR
-iteration (non-local regularization is not applied). Finite strain only. To change `lstps` or
+iteration (viscoplastic with `stab.eta_vp`). Finite strain only. To change `lstps` or
 `tol` from `execute!`, pass a closure, e.g.
 `workflows = [(a...) -> elastoquasistatic!(a...; lstps=40)]`.
 """

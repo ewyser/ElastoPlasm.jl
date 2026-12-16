@@ -57,10 +57,6 @@ function get_option()
                 plastic = ("Select plastic constitutive model",collect(string.(keys(get_constitutive_laws().plastic)))),
                 elastic = ("Select strain formulation / elastic law",collect(string.(keys(get_constitutive_laws().elastic)))),
             ),
-            nonloc = (
-                status = ("Enable nonlocal effects",[true, false]),
-                ls = ("Select length scale",[0.125 ,0.25, 0.5]),
-            ),
             plot  = (
                 status = ("Enable plotting",[true, false]),
                 freq   = ("Select plot frequency",[0.1, 0.5, 1.0, 5.0]),

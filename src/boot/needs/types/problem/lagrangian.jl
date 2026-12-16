@@ -55,7 +55,7 @@ The solid phase of the material points: their mechanical state, one entry per po
 - `m::V`: the solid mass, `(1 − n₀)ρ₀Ω₀` [kg], constant: `deform!` keeps `ρ·Ω` equal to it, so kernels read `m`.
 - `Δλ::V`: the plastic multiplier of the step's return map.
 - `ϵpII::V2`: the equivalent plastic strain, an `SVector{2,T2}` per point: `[1]` the point's own, `[2]` what its yield
-  stress reads, the non-local average with `nonloc.status`, else a copy of `[1]`.
+  stress reads, a copy of `[1]` at the step's start.
 - `ϵpV::V`: the volumetric plastic strain; no return map updates it yet, so it stays 0.
 - `σᵢ::VC`: the Cauchy stress, a `CauchyStress` (read with `get_tensor`, or `.p` and `.dev`); `σn::VC`: not read.
 - `τᵢ::VK`: the Kirchhoff stress, a `KirchhoffStress`: what the finite-strain laws compute.

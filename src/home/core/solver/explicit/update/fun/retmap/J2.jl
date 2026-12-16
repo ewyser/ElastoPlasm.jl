@@ -20,7 +20,7 @@ direction `n̂` is deviatoric, so `Del·∂f/∂σ = 2Gc·n̂` and `∂f/∂σ·
 moves only the deviator, radially, and the pressure is unchanged. Returns `σ.dev` (elastic) and
 `Δλ=0` unless yielding, in which case it's the converged deviator and the accumulated plastic
 multiplier. On yield, `ϵpII[1]` is set to the accumulated hardening variable `γ0` (seeded from
-`ϵpII[2]`, the non-local-regularized value — NOT incremented from `ϵpII[1]`, unlike `DP.jl`'s
+`ϵpII[2]`, the value at the step's start — NOT incremented from `ϵpII[1]`, unlike `DP.jl`'s
 convention); `ϵpII[2]` itself is never written here.
 
 `Hv = η_vp/Δt` [Pa] is the Perzyna viscoplastic regularization of Popov et al. (2025, Eqs 11-12), integrated by

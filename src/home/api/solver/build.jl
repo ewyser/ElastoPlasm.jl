@@ -19,12 +19,12 @@ solver, without the selected platform (`backend.exec`) or the kernels (`cairn`),
 the file is loaded. `stored_solver(solver)` is the solver holding only it (`cairn = nothing`).
 """
 function solver_config(s::Solver)
-    return (; solution=s.solution, dtype=s.dtype, basis=s.basis, stab=s.stab, nonloc=s.nonloc, plot=s.plot,
+    return (; solution=s.solution, dtype=s.dtype, basis=s.basis, stab=s.stab, plot=s.plot,
               output=s.output, backend=(; select=s.backend.select), run=s.run)
 end
 function stored_solver(s::Solver{T1,T2,D}) where {T1,T2,D}
     c = solver_config(s)
-    return Solver{T1,T2,D}(s.solution, c.dtype, c.basis, c.stab, c.nonloc, c.plot, c.output, c.backend, c.run, nothing)
+    return Solver{T1,T2,D}(s.solution, c.dtype, c.basis, c.stab, c.plot, c.output, c.backend, c.run, nothing)
 end
 
 """
@@ -128,7 +128,6 @@ function build_solver(instr::NamedTuple, dim::Integer)
         instr[:dtype],
         instr[:basis],
         instr[:stab],
-        instr[:nonloc],
         instr[:plot],
         instr[:output],
         instr[:backend],

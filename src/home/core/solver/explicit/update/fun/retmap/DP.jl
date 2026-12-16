@@ -18,7 +18,7 @@ Closed-form Drucker-Prager return mapping on the stored pressure/deviator split 
 `drucker_prager` methods below, since the yield-surface algebra doesn't care whether the stress is
 Cauchy or Kirchhoff. Returns `σ`'s own `(p, dev)` (elastic) unless yielding, in which case the
 pressure is returned along the flow direction and the deviator scaled radially onto the cone.
-`ϵpII` (the non-local-regularized hardening history) is mutated in place, matching the
+`ϵpII` (the hardening history: `[2]` the step's start, `[1]` incremented) is mutated in place, matching the
 pre-existing `MVector` scratch convention.
 
 `Hv = η_vp/Δt` [Pa] is the Perzyna viscoplastic regularization of Popov et al. (2025, Eqs 11-12), integrated by
@@ -99,9 +99,7 @@ between via a `material.plastic`/`material.elastic` string branch.
 @kernel inbounds = true function retmap(mpts::Point{T1,T2,D,CM,ST},Hv::T2) where {T1,T2,D,CM<:DruckerPrager,ST<:LogarithmicStrain}
     p = @index(Global)
     if p≤mpts.nmp
-        # reset the plastic multiplier on every step: it is *the* activity gate read by
-        # `nonlocal.jl` (`mpts.s.Δλ[p] != 0`), so leaving last step's value in place on an
-        # elastic step keeps a particle spuriously "yielding" forever.
+        # reset the plastic multiplier on every step, so that an elastic step reads Δλ = 0
         mpts.s.Δλ[p] = T2(0.0)
         ϵᵢ,τᵢ,Δλ,ϵpII = drucker_prager(mpts.s.τᵢ[p],mpts.s.ϵᵢ[p],MVector{2,T2}(mpts.s.ϵpII[p]),mpts.s.cmp[p],Hv)
         if Δλ > T2(0.0)

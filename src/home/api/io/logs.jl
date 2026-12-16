@@ -69,7 +69,7 @@ end
     workflow_log(problem; msg="elastodynamic") -> String
 
 What `execute!` logs before each workflow (`msg`, its name): version, threads, solution, elastic law,
-transfer scheme, basis, and F-bar or non-local regularization when on (the latter for plastic workflows).
+transfer scheme, basis, and F-bar or viscoplastic regularization when on (the latter for plastic workflows).
 """
 function workflow_log(p::Problem; msg::String="elastodynamic")
     solver = p.solver
@@ -86,8 +86,8 @@ function workflow_log(p::Problem; msg::String="elastodynamic")
     if solver.stab.locking
         push!(logs, "- F-bar locking mitigation")
     end
-    if solver.nonloc.status && occursin("plastic",msg)
-        push!(logs, "- non-local plastic regularization")
+    if solver.stab.eta_vp > 0 && occursin("plastic",msg)
+        push!(logs, "- viscoplastic regularization, η_vp = $(solver.stab.eta_vp) Pa·s")
     end
     return join(logs,"\n")
 end

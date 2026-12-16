@@ -48,7 +48,7 @@
 - **Kernel granularity**: `elast!` is the model to follow — decomposed into small
   functions each doing one specific task, rather than one monolithic kernel body.
   `update.jl`'s `elastoplast`/`elasto` dispatch functions (branch on
-  `basis.which`/`stab.locking`/`nonloc.status` inline) would benefit from the same split.
+  `basis.which`/`stab.locking` inline) would benefit from the same split.
 - **Typed constitutive-model abstraction — done.** `mpts.s.cmp::Vector{CM} where
   CM<:AbstractConstitutiveModel` (`constitutive.jl`) bundles the *static* elastic+
   plastic material constants (`Gc`, `Kc`, `Hp`, `c₀`, `cᵣ`, `ϕ₀`) into one typed
@@ -163,7 +163,7 @@
   stress objects themselves (`mpts.s.σᵢ[p].p`).
 - **`PointSolidPhase.ϵpII` is `Vector{SVector{2,T2}}`**, not `Matrix{T2}` — matches the
   rest of the codebase's per-particle `Vector{SVector}` convention. Since `SVector` is
-  immutable, every in-place mutation site (`DP.jl`/`J2.jl`'s CPA updates, `nonlocal.jl`,
+  immutable, every in-place mutation site (`DP.jl`/`J2.jl`'s CPA updates,
   `update.jl`'s bulk resets) reads the whole `SVector`, rebuilds it, writes it back —
   `drucker_prager`'s internal scratch stays a mutable `MVector{2,T}` for the actual
   return-mapping algebra; only the *stored* `mpts.s.ϵpII[p]` is immutable. Measured
@@ -285,7 +285,7 @@
   `operations.md`). Done, each bit-identical on the CPU: UnifiedBackend (`lib/UnifiedBackend`) selects the device;
   the containers hold host or device arrays; the kernels are built and synchronized on the solver's backend
   (`exec_backend`); the time step has no host loop (`get_dt` and `vmax` are reductions, the `ϵpII` resets a
-  `map!`, the nonlocal element buckets built by kernels, `norm` of a column written out); `elastodynamic!`/
+  `map!`, `norm` of a column written out); `elastodynamic!`/
   `elastoplastic!` run on a device and copy back at checkpoints; saved simulations hold no kernels or devices. Tested on
   JLArrays (`test_device.jl`). Left, in order:
   1. Run `test/cuda/validate_cuda.jl` on an NVIDIA machine and fix what its compile check lists. Likely candidates,
@@ -322,7 +322,7 @@
     properties (needs a reference in `reference/library/`, e.g. Fenton & Griffiths 2008); whether zone values
     override or centre the random value (today a zone setting `c0` overrides it); independent vs
     cross-correlated fields (shared harmonics).
-- **Setup cost — `e2e` fixed; IC plot and export are what's left.** `e2e` (`init/basis/e2e.jl`)
+- **Setup cost — `e2e` fixed (then removed with non-local regularization); IC plot and export are what's left.** `e2e` (`init/basis/e2e.jl`)
   filled a `SparseMatrixCSC` entry by entry; in 1D/3D each row insert shifted all later storage, so
   the build was quadratic (3D slump `[40,10,10]`: 2.4 s; `[60,15,15]`: 28 s; 32,000 elements:
   174 s). It is now one `sparse(I, J, V)` call over `CartesianIndices`, one code path for every
@@ -451,17 +451,19 @@
     every boundary element, even full ones, parameter-free; Yamaguchi et al.'s occupation index 0.25–0.75 is the cited
     alternative), which would also remove the column's accuracy cost; ζ_M = 1 with aggregation (the paper: "generally
     still converges"); the explicit solver (Coombs et al. 2025 §3.1 give the explicit form, Eqs 15-19).
-- **Capped Drucker–Prager and viscoplasticity on the slump — done; non-local regularization to be dropped.**
+- **Capped Drucker–Prager and viscoplasticity on the slump — done; non-local regularization dropped for it.**
   `material.plastic = "DPC"` (Popov et al. 2025, copied from PFEMlasm with the viscous row, `retmap/CDP.jl`, see
   `operations.md`). On the explicit slump (`slump`, capped DP with softening `Hp = −30 kPa`, `sigt = 0`, bsmpm, 10 s
   elastic + 5 s plastic), peak plastic strain (mean of the top 1% of points) at 40×10 → 80×20:
   local 1.49 → 2.16 (+45%), non-local `ls = 0.5 m` 1.48 → 2.11 (+43%; `ls` is below the point spacing, 0.8 / 0.4 m,
   so it acts as local), non-local `ls = 2 m` 1.38 → 1.81 (+31%), η_vp = 1 kPa·s 1.45 → 1.97 (+36%), **η_vp = 10 kPa·s
   1.13 → 1.18 (+4%)**. The cost of 10 kPa·s: the slide advances ~1 m less (crest 36.7 → 35.6 m). Figure
-  `dump/slump_vp/slump_epII.png`. The user's direction: drop `nonloc` and prefer viscoplasticity. Removing it touches the
-  `Solver` struct (a `.jld2` format change), the two non-local kernels and the element buckets they need
-  (`element_particles`), `e2e`'s range (`nonloc.ls`), `cli`, the catalog, the logs, `test_workflow`/`test_device`/
-  `validate_cuda.jl`; `ϵpII[2]` (the softening strain) would become `ϵpII[1]`. Open: η_vp's choice, an overstress
+  `dump/slump_vp/slump_epII.png`. **The user then chose to drop `nonloc` and prefer viscoplasticity** (branch
+  `feat-dr-aggregation`, after the capped DP commit): the `nonloc` section and `Solver` field, the two non-local kernels,
+  the element buckets they read (`element_particles`), `basis.e2e` and `Adjacency` (no other reader) are gone; `ϵpII[2]`
+  stays, the step's starting plastic strain the return maps soften from. Old defaults ran non-local (ls = 0.5 m): the
+  new defaults equal the old code with `nonloc = false`, bit for bit (`-t 1`, short DP, VM·gimpm·APIC and
+  DPC·η_vp slumps); `test_workflow`'s non-local axis became `eta_vp ∈ {0, 1 kPa·s}`. Open: η_vp's choice, an overstress
   `η_vp·ε̇` whose length scale depends on the strain rate (only two meshes checked).
 - **`get_dt` against Nakamura et al. (2023) Eq 35.** Since the smallest-cell fix
   (`.claude/bug/fixed/get-dt-maximum-over-axes.md`) the step is `0.5·min_d h_d/(c_max + v_max,d)`. Eq 35

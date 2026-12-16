@@ -16,8 +16,7 @@ case, so one solver solves several cases of its dimension (`Problem(case, solver
   `elastoquasistatic!`).
 - `dtype::NamedTuple`: the precision, `(; precision, T0, bits)`: `T0 = (T1, T2)`.
 - `basis::NamedTuple`: the basis and transfer scheme, `(; which, trsfr, C_pf, domain)`.
-- `stab::NamedTuple`: stabilisation, `(; locking, damping, musl, sfrac)`.
-- `nonloc::NamedTuple`: non-local regularisation of the plastic strain, `(; status, ls)`.
+- `stab::NamedTuple`: stabilisation and regularisation, `(; locking, damping, musl, sfrac, aggregate, eta_vp)`.
 - `plot::NamedTuple`: live plots, `(; status, freq, dpi, what)`.
 - `output::NamedTuple`: the HDF5 output, `(; status, every, what)`.
 - `backend::NamedTuple`: where the kernels run, `(; select, exec)`: `exec` is the UnifiedBackend `Platform` selected.
@@ -40,18 +39,17 @@ it. Both end with `build_solver`.
 
 See also: `get_default`, `get_option`, `Problem`.
 """
-struct Solver{T1,T2,D,DT,BA,SB,NL,PT,OT,BK,RN,CN}
+struct Solver{T1,T2,D,DT,BA,SB,PT,OT,BK,RN,CN}
     solution ::String
     dtype    ::DT
     basis    ::BA
     stab     ::SB
-    nonloc   ::NL
     plot     ::PT
     output   ::OT
     backend  ::BK
     run      ::RN
     cairn    ::CN
 end
-function Solver{T1,T2,D}(solution::String,dtype::DT,basis::BA,stab::SB,nonloc::NL,plot::PT,output::OT,backend::BK,run::RN,cairn::CN) where {T1,T2,D,DT,BA,SB,NL,PT,OT,BK,RN,CN}
-    return Solver{T1,T2,D,DT,BA,SB,NL,PT,OT,BK,RN,CN}(solution,dtype,basis,stab,nonloc,plot,output,backend,run,cairn)
+function Solver{T1,T2,D}(solution::String,dtype::DT,basis::BA,stab::SB,plot::PT,output::OT,backend::BK,run::RN,cairn::CN) where {T1,T2,D,DT,BA,SB,PT,OT,BK,RN,CN}
+    return Solver{T1,T2,D,DT,BA,SB,PT,OT,BK,RN,CN}(solution,dtype,basis,stab,plot,output,backend,run,cairn)
 end

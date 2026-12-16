@@ -6,7 +6,7 @@ export get_default
 Return default configuration values for the solver.
 
 # Returns
-- `NamedTuple`: Default configuration values for simulation, including precision, basis, deformation framework, mapping scheme, locking mitigation, random field generator, plasticity, non-local regularization, plotting options, and performance mode.
+- `NamedTuple`: Default configuration values for simulation, including precision, basis, deformation framework, mapping scheme, locking mitigation, random field generator, plasticity, plotting options, and performance mode.
 
 # Example
 ```julia
@@ -27,7 +27,6 @@ println(cfg.basis.which)  # prints the default basis type
   both imply finite/logarithmic strain and differ only in the volumetric elastic law.
   `Point`'s `ST`/`EL` type parameters are both derived from this single key in
   `build_solid_phase` — there is no separate strain-formulation config key.
-- `:nonloc`  — Non-local regularization options
 - `:plot`    — Plotting options
 """
 function get_default()
@@ -71,10 +70,6 @@ function get_default()
         material = (;
             plastic = "DP",
             elastic = "hencky",
-        ),
-        nonloc = (;
-            status=true,
-            ls=0.5,
         ),
         plot  = (;
             status = true,

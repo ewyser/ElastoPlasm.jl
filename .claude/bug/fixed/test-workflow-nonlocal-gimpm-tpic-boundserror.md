@@ -1,6 +1,8 @@
 # `gimpm`+`tpic`+`locking=true`+`musl=true` fails only when `nonloc.status=true`
 
-**Status: open, narrow, not root-caused.**
+**Status: closed without a fix: non-local regularization was removed** (2026-12-16, branch `feat-dr-aggregation`,
+replaced by viscoplastic regularization, `stab.eta_vp`; see "Capped Drucker–Prager and viscoplasticity on the slump"
+in `.claude/docs/planned-improvements.md`). Never root-caused.
 
 Found as part of the `test_workflow.jl` sweep restructuring documented in
 `.claude/bug/known/test-workflow-smpm-gimpm-grid-crossing-instabilities.md`:

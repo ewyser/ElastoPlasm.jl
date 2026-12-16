@@ -31,7 +31,7 @@ function get_catalog()
     end
     opt, def = get_option(), get_default()
     foreach(k -> walk(getfield(opt, k), getfield(def, k), string(k), String[]), keys(opt))
-    pages = ["basis", "stab", "material", "grf", "nonloc", "plot", "output", "dtype", "backend"]   # the window's order
+    pages = ["basis", "stab", "material", "grf", "plot", "output", "dtype", "backend"]   # the window's order
     page(f) = something(findfirst(==(first(split(f["key"], "."))), pages), length(pages) + 1)          # others last
     explicit, quasi = [x for x ∈ w if !quasistatic(x)], [x for x ∈ w if quasistatic(x)]
     run = [catalog_field("workflow"; kind="menu", label="workflow", values=collect(w), default=r.workflow),

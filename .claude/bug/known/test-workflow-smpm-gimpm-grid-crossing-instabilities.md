@@ -142,7 +142,7 @@ Vector{...} at index [16346]` in `element_to_nodes_topology`, `tplgy.jl:15`
 grid-crossing instability above, just newly triggered on an otherwise-stable
 configuration). This narrow, `gimpm`+`tpic`-specific case is not
 root-caused — see
-`.claude/bug/known/test-workflow-nonlocal-gimpm-tpic-boundserror.md`, since
+`.claude/bug/fixed/test-workflow-nonlocal-gimpm-tpic-boundserror.md` (closed: non-local regularization was removed), since
 nonlocal regularization's plastic-strain averaging could plausibly be
 feeding back into the same kind of drift.
 

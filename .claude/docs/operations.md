@@ -602,7 +602,6 @@ knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs
   search (§3.6), viscoplastic with `stab.eta_vp` (Eq A17's row `F − Hv·Δλ`). A cohesionless material (`cᵣ = 0`, the
   `collapse`'s) cannot take it with `sigt = 0`: the cap would sit at the cone's apex, which `CappedDruckerPrager`
   refuses. A return that does not converge in 50 iterations keeps its last iterate, unreported.
-- `nonloc` — non-local plastic strain regularization (`status`, `ls` length scale)
 - `plot` — `status`, `freq` (plot every N `Time` checkpoints), `dpi`, `what` (keys of the plottable
   quantities, `plottable()` in `quantities.jl`, e.g. `["p", "epII"]`)
 - `backend` — `select` (`"host"`, or `"device"`: a GPU UnifiedBackend registered, through its CUDA/ROCm extension,

@@ -39,7 +39,6 @@ ElastoPlasm: how a case is read and solved
 │ case_folder(case), case_points(case, mesh)               │   │ dtype    ::NamedTuple  precision: T1, T2                 │
 └──────────────────────────────────────────────────────────┘   │ basis    ::NamedTuple  which, trsfr, C_pf, domain        │
                                                                │ stab     ::NamedTuple  locking, damping, musl, sfrac, …  │
-                                                               │ nonloc   ::NamedTuple  status, ls                        │
                                                                │ plot     ::NamedTuple                                    │
                                                                │ output   ::NamedTuple                                    │
                                                                │ backend  ::NamedTuple  select, exec                      │
@@ -76,7 +75,7 @@ independent of each other wherever possible". Until `refactor-solver-split` the 
 boundaries, and `Problem(solver)` built from it; the user chose the other direction ("Problem unifies what and how").
 Every type's docstring lists its fields (`# Fields`), in the house layout of `conventions.md`.
 
-- `Mesh{T1,T2,D}` — Eulerian background grid. Carries no connectivity (`e2n`/`e2e` live
+- `Mesh{T1,T2,D}` — Eulerian background grid. Carries no connectivity (`e2n` lives
   on `Basis`).
 - **Host or device arrays: the containers' array types are type parameters.** `Point`, `PointSolidPhase`, `Mesh`,
   `MeshSolidPhase`, the thermal phases, `Basis` and `ApicTransfer` take one parameter per distinct array type (`V`, `VV`,
@@ -88,8 +87,7 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   `Adapt.adapt_structure` rebuilds it through `adapt_fields` (`boot/needs/utils.jl`), keeping plain-bits fields, so
   `adapt(backend, mpts)` holds that backend's arrays and `adapt(Array, ·)` brings them back with the same type.
   `MeshProperties{T1,T2,D,N,M}` is a plain value (static vectors), read alike on the host and in kernels; `mpts.f`/`t`
-  and `mesh.t` are `Nothing` or the phase through parameters, not `Union` fields; `basis.e2e` is an `Adjacency`
-  (`ptr`/`idx`, `nzrange`/`rowvals` like a sparse matrix's). The CPU code is unchanged (bit-identical, single thread).
+  and `mesh.t` are `Nothing` or the phase through parameters, not `Union` fields. The CPU code is unchanged (bit-identical, single thread).
 - `Point{T1,T2,D,CM<:AbstractConstitutiveModel,ST<:AbstractStrain,EL<:AbstractElasticLaw,L,…}`
   — material points (Lagrangian). Every parameter up to `EL` is a real dispatch axis; `L == D*D`
   only exists to keep the `D×D` kinematic fields (`SMatrix{D,D,T2,L}`: `F`, `ΔF`, `∇v`, ...)
@@ -161,9 +159,8 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   `laws(mpts)`, and `init_mapsto` registers `σᵢ!` always.
 - `Basis{T1,T2,D,NN,K<:AbstractBasisKind,TR<:AbstractTransfer}`
   (`src/boot/needs/types/basis/basis.jl`) — independent struct owning ALL
-  mesh/point connectivity (`e2n`, `e2e`, `p2n`, `p2e` — `e2e` also doubles as the
-  neighbor-search structure for nonlocal plastic-strain regularization, see
-  `.claude/bug/fixed/nonlocal-regularization-on2-and-asymmetry-bug.md`), plus `kind::K`
+  mesh/point connectivity (`e2n`, `p2n`, `p2e`; an element-to-element `e2e`, the non-local regularization's
+  neighbour search, was removed with it: "Capped Drucker–Prager and viscoplasticity on the slump" in `planned-improvements.md`), plus `kind::K`
   (dispatches shape-function evaluation, `eval_basis`/`shpfun!`), `transfer::TR`
   (dispatches P2G/G2P transfer-scheme kernels, `p2n!`/`Bij` — see "Transfer scheme
   dispatch" below), `NN` (nodes per element — only known once mesh+basis kind are fixed,
@@ -248,8 +245,7 @@ commit to be the *only* behavior change from this refactor; not a regression.
   `adapt(exec_backend(solver), ·)`), step there, and copy the arrays back into the host problem (`to_host!`) at each
   checkpoint that plots or records and at the end: the host problem stays what a `Simulation` holds, saves and plots.
   A step touches the device arrays only through kernels and whole-array operations (`mapreduce`, `map!`, `fill!`,
-  `copyto!`): `get_dt`'s wave speed and `mapsto`'s `vmax` are reductions, the nonlocal element buckets are built by
-  kernels (`element_particles`). `elastoquasistatic!` and `thermodynamic!` refuse a device (`host_only`).
+  `copyto!`): `get_dt`'s wave speed and `mapsto`'s `vmax` are reductions. `elastoquasistatic!` and `thermodynamic!` refuse a device (`host_only`).
 - `src/home/core/solver/explicit/` — the primary, actively-used path
   (`elastodynamic!`, `elastoplastic!`). Kernel dispatch table lives on
   `solver.cairn` (a `NamedTuple`, dot-accessed: `solver.cairn.ignite.tplgy!`,

@@ -3,8 +3,8 @@
     setup_basis(mesh, mpts, solver) -> Basis
 
 The connectivity and shape-function state linking `mesh` and `mpts`: the basis kind
-(`solver.basis.which`) and transfer scheme (`solver.basis.trsfr`), element-to-node (`e2n`) and
-element-to-element (`e2e`) connectivity, the nodes' boundary layers (`type`), and the per-point
+(`solver.basis.which`) and transfer scheme (`solver.basis.trsfr`), element-to-node (`e2n`)
+connectivity, the nodes' boundary layers (`type`), and the per-point
 node and element indices (`p2n`, `p2e`) and shape values (`N`, `∂N`), zero here and filled every
 step by the `p2e2n` and `shpfun!` kernels.
 """
@@ -13,14 +13,12 @@ function setup_basis(mesh::Mesh{T1,T2,D}, mpts::Point{T1,T2,D}, solver::S) where
     kind     = get_basis(solver.basis.which, T1, D; domain=solver.basis.domain)
     NN       = prod(length.(kind.stencils))
     e2n_data = get_element_to_nodes(nel, nno, kind.stencils)
-    e2e_data = e2e(nel, collect(mesh.prprt.h), solver)
     nmp      = mpts.nmp
     transfer = get_transfer(solver.basis.trsfr, T2, D, nmp)
     return Basis{T1,T2,D,NN}(
         kind,
         transfer,
         e2n_data,
-        e2e_data,
         [zero(SVector{NN,T1}) for _ in 1:nmp]  , # p2n
         T1.(zeros(Int,nmp))                    , # p2e
         T1.(get_node_type(T1(D),nno))          , # type
