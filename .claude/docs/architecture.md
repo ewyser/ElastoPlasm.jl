@@ -38,8 +38,7 @@ ElastoPlasm: how a case is read and solved
 │                          laws, grf, thermal)             │   │ solution ::String      explicit | implicit               │
 │ case_folder(case), case_points(case, mesh)               │   │ dtype    ::NamedTuple  precision: T1, T2                 │
 └──────────────────────────────────────────────────────────┘   │ basis    ::NamedTuple  which, trsfr, C_pf, domain        │
-                                                               │ stab     ::NamedTuple  locking, damping, musl, sfrac     │
-                                                               │ nonloc   ::NamedTuple  status, ls                        │
+                                                               │ stab     ::NamedTuple  locking, damping, musl, sfrac, …  │
                                                                │ plot     ::NamedTuple                                    │
                                                                │ output   ::NamedTuple                                    │
                                                                │ backend  ::NamedTuple  select, exec                      │
@@ -76,7 +75,7 @@ independent of each other wherever possible". Until `refactor-solver-split` the 
 boundaries, and `Problem(solver)` built from it; the user chose the other direction ("Problem unifies what and how").
 Every type's docstring lists its fields (`# Fields`), in the house layout of `conventions.md`.
 
-- `Mesh{T1,T2,D}` — Eulerian background grid. Carries no connectivity (`e2n`/`e2e` live
+- `Mesh{T1,T2,D}` — Eulerian background grid. Carries no connectivity (`e2n` lives
   on `Basis`).
 - **Host or device arrays: the containers' array types are type parameters.** `Point`, `PointSolidPhase`, `Mesh`,
   `MeshSolidPhase`, the thermal phases, `Basis` and `ApicTransfer` take one parameter per distinct array type (`V`, `VV`,
@@ -88,8 +87,7 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   `Adapt.adapt_structure` rebuilds it through `adapt_fields` (`boot/needs/utils.jl`), keeping plain-bits fields, so
   `adapt(backend, mpts)` holds that backend's arrays and `adapt(Array, ·)` brings them back with the same type.
   `MeshProperties{T1,T2,D,N,M}` is a plain value (static vectors), read alike on the host and in kernels; `mpts.f`/`t`
-  and `mesh.t` are `Nothing` or the phase through parameters, not `Union` fields; `basis.e2e` is an `Adjacency`
-  (`ptr`/`idx`, `nzrange`/`rowvals` like a sparse matrix's). The CPU code is unchanged (bit-identical, single thread).
+  and `mesh.t` are `Nothing` or the phase through parameters, not `Union` fields. The CPU code is unchanged (bit-identical, single thread).
 - `Point{T1,T2,D,CM<:AbstractConstitutiveModel,ST<:AbstractStrain,EL<:AbstractElasticLaw,L,…}`
   — material points (Lagrangian). Every parameter up to `EL` is a real dispatch axis; `L == D*D`
   only exists to keep the `D×D` kinematic fields (`SMatrix{D,D,T2,L}`: `F`, `ΔF`, `∇v`, ...)
@@ -108,7 +106,7 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   (a future fluid phase needs its own, separately evolving mass). `mpts.s.cmp::Vector{CM}` is the per-particle
   constitutive-model bundle (moduli and plastic constants only; the elastic laws use `Kc`/`Gc`
   directly; `get_Del(cmp)` in `elasticity.jl` builds the Voigt stiffness when a matrix is needed) (see "Typed constitutive-model abstraction" in
-  `planned-improvements.md`). `CM` resolves to `DruckerPrager` or `VonMises` depending
+  `planned-improvements.md`). `CM` resolves to `DruckerPrager`, `VonMises` or `CappedDruckerPrager` depending
   on `material.plastic` (see "DP/J2 retmap kernel unification"). `ST` (`LogarithmicStrain`/
   `InfinitesimalStrain`) and `EL<:AbstractElasticLaw` (`HenckySolid`/`ImprovedHenckySolid`/
   `HypoelasticSolid`, the elastic-law tag `elast.jl` and `get_dt`'s `_Ktan` dispatch on) are both
@@ -161,9 +159,8 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   `laws(mpts)`, and `init_mapsto` registers `σᵢ!` always.
 - `Basis{T1,T2,D,NN,K<:AbstractBasisKind,TR<:AbstractTransfer}`
   (`src/boot/needs/types/basis/basis.jl`) — independent struct owning ALL
-  mesh/point connectivity (`e2n`, `e2e`, `p2n`, `p2e` — `e2e` also doubles as the
-  neighbor-search structure for nonlocal plastic-strain regularization, see
-  `.claude/bug/fixed/nonlocal-regularization-on2-and-asymmetry-bug.md`), plus `kind::K`
+  mesh/point connectivity (`e2n`, `p2n`, `p2e`; an element-to-element `e2e`, the non-local regularization's
+  neighbour search, was removed with it: "Capped Drucker–Prager and viscoplasticity on the slump" in `planned-improvements.md`), plus `kind::K`
   (dispatches shape-function evaluation, `eval_basis`/`shpfun!`), `transfer::TR`
   (dispatches P2G/G2P transfer-scheme kernels, `p2n!`/`Bij` — see "Transfer scheme
   dispatch" below), `NN` (nodes per element — only known once mesh+basis kind are fixed,
@@ -248,8 +245,7 @@ commit to be the *only* behavior change from this refactor; not a regression.
   `adapt(exec_backend(solver), ·)`), step there, and copy the arrays back into the host problem (`to_host!`) at each
   checkpoint that plots or records and at the end: the host problem stays what a `Simulation` holds, saves and plots.
   A step touches the device arrays only through kernels and whole-array operations (`mapreduce`, `map!`, `fill!`,
-  `copyto!`): `get_dt`'s wave speed and `mapsto`'s `vmax` are reductions, the nonlocal element buckets are built by
-  kernels (`element_particles`). `elastoquasistatic!` and `thermodynamic!` refuse a device (`host_only`).
+  `copyto!`): `get_dt`'s wave speed and `mapsto`'s `vmax` are reductions. `elastoquasistatic!` and `thermodynamic!` refuse a device (`host_only`).
 - `src/home/core/solver/explicit/` — the primary, actively-used path
   (`elastodynamic!`, `elastoplastic!`). Kernel dispatch table lives on
   `solver.cairn` (a `NamedTuple`, dot-accessed: `solver.cairn.ignite.tplgy!`,
@@ -262,7 +258,7 @@ commit to be the *only* behavior change from this refactor; not a regression.
   `(mpts, mesh, ...)`.
 - `src/home/core/solver/dynamic_relaxation/` — implicit quasi-static path
   (`elastoquasistatic!`), the dynamic-relaxation (DR) MPM of Sutcliffe et al. (2026,
-  IJNME 127:e70384), Algorithm 1 without aggregation. Gravity is applied in `lstps`
+  IJNME 127:e70384), Algorithm 1 (with `stab.aggregate`, Algorithm 2, below). Gravity is applied in `lstps`
   uniform load steps (keyword, default 10, up to 9.81); each step is solved by `relax!`
   (`implicit.jl`) with nodal `Δu` as the primary variable, held in `mesh.s.v`. One DR
   iteration is `dr_kinematics` (ΔF, F, and `ϵᵢ ← ϵn` so no state carries between
@@ -298,6 +294,20 @@ commit to be the *only* behavior change from this refactor; not a regression.
   brings this run to ~16k iterations at a <1% run-out bias. Re-assembling `M̃` every iteration (§4.3's variants, with
   Eq 51's `M_p = K` for yielding points) was tried and did not help, so the mass stays
   assembled once per load step.
+
+  **Aggregation, the paper's Algorithm 2, is the other option** (`stab.aggregate`, branch `feat-dr-aggregation`,
+  `dynamic_relaxation/aggregation.jl`; it replaces `sfrac` when on; `gimpm` and `smpm` only, since `[E]` samples the
+  linear element's basis and needs nodal values as unknowns, which `check_case` and `occupied_elements` enforce).
+  Per load step, after Coombs et al. (2025, CMAME 442:118012, §3.1): the occupied elements (GIMP: every element a
+  point's domain overlaps; standard: the element holding the point); interior ones have no face bordering an
+  unoccupied element (the mesh's own sides do not count); the nodes of occupied elements that belong to no interior
+  element are aggregated, each extended from the interior element across a face of its boundary element (else the
+  closest by centre) with that element's bilinear basis, extrapolated (`Eᵦⱼ = Nⱼ(xᵦ)`, Eq 11; at most 1.5 h away,
+  weights up to 4 at a corner). `relax!` then iterates on the other nodes: residual `[E]ᵀ{R}` (Eq 10), mass
+  `[E]ᵀ[M̃][E]` (Eq 42, block-diagonal, factorized per axis by sparse Cholesky), damping Eq 43, update Eqs 44-47; an
+  aggregated node fixed along an axis has no row there. The path without aggregation is bit-identical to before (the
+  same arithmetic through `mass_solve`/`mass_norm`/`aggregate_residual`). Results, and a failure on the fine block shared with `sfrac` (a basal shear band, removed by the viscoplastic regularization `stab.eta_vp`): "Small cuts
+  in DR" in `planned-improvements.md`.
 
 ## Open/resolved issues
 

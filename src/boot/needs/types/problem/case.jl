@@ -12,12 +12,12 @@ export AbstractShape, Polygon, Block, Ball, Region, Zone, Layout, Settings, load
 
 The default material of a case, in SI units with angles in radians: Young's modulus `E` [Pa], Poisson's ratio `nu`,
 grain density `rho0` [kg/m³], cohesion `c0` and residual cohesion `cr` [Pa], friction angle `phi` [rad], softening
-modulus `Hp` [Pa], initial porosity `n0`, temperature `T` [K], specific heat capacity `cp` [J/(kg·K)], thermal
+modulus `Hp` [Pa], tensile strength `sigt` [Pa] (≥ 0, read by the capped Drucker–Prager only, `"DPC"`), initial porosity `n0`, temperature `T` [K], specific heat capacity `cp` [J/(kg·K)], thermal
 conductivity `k` [W/(m·K)]. A case's settings override it (`defaults`, then each zone's values).
 """
 function get_material()
-    return (; E=1.0e6, nu=0.3, rho0=2700.0, c0=20.0e3, cr=4.0e3, phi=20.0*π/180, Hp=-30.0e3, n0=0.1, T=293.15,
-              cp=10.0, k=3000.0)
+    return (; E=1.0e6, nu=0.3, rho0=2700.0, c0=20.0e3, cr=4.0e3, phi=20.0*π/180, Hp=-30.0e3, sigt=0.0, n0=0.1,
+              T=293.15, cp=10.0, k=3000.0)
 end
 # what a zone may set: any material constant, and an initial velocity `v` [m/s]
 function get_zone_properties()
@@ -89,7 +89,7 @@ and the mesh from. A case (EasyDraw's `Case`: a layout with its settings) gives 
   then z): the settings' `sides`, `"left"`/`"right"`, `"front"`/`"back"`, `"bottom"`/`"top"`, each `:free`,
   `:roller` (a side not set) or `:fixed`.
 - `laws::NamedTuple`: the constitutive laws, `(; elastic, plastic)`: the options `material.elastic` (`"hencky"`,
-  `"improved_hencky"` or `"hypoelastic"`) and `material.plastic` (`"DP"` or `"VM"`), `get_default()`'s where not set.
+  `"improved_hencky"` or `"hypoelastic"`) and `material.plastic` (`"DP"`, `"VM"` or `"DPC"`), `get_default()`'s where not set.
 - `grf::NamedTuple`: the random field of the cohesion, `(; status, covariance, param)`: the options `grf`,
   `get_default()`'s where not set.
 - `thermal::Bool`: whether to build the thermal phase: the run setting `thermal`, false when absent.
@@ -221,13 +221,14 @@ The material points a problem starts from, one column or entry per point: the ex
 - `c0`, `cr::Vector{Float64}`: the initial and residual cohesion [Pa].
 - `phi::Vector{Float64}`: the friction angle [rad].
 - `Hp::Vector{Float64}`: the softening modulus [Pa].
+- `sigt::Vector{Float64}`: the tensile strength [Pa], ≥ 0 (the capped Drucker–Prager's).
 - `E::Vector{Float64}`: Young's modulus [Pa]; `nu`: Poisson's ratio.
 - `rho0::Vector{Float64}`: the grain density [kg/m³]; `n0`: the initial porosity.
 - `T::Vector{Float64}`: the temperature [K]; `cp`: the specific heat capacity [J/(kg·K)]; `k`: the thermal
   conductivity [W/(m·K)].
 
 # Constructors
-    PointData(xp, vp, ni, zone, c0, cr, phi, Hp, E, nu, rho0, n0, T, cp, k)
+    PointData(xp, vp, ni, zone, c0, cr, phi, Hp, sigt, E, nu, rho0, n0, T, cp, k)
     PointData(xp, ni; material=get_material())
 
 The second, points at rest of one material (`sfrac.jl`'s quadrature points).
@@ -241,6 +242,7 @@ struct PointData
     cr   ::Vector{Float64}
     phi  ::Vector{Float64}
     Hp   ::Vector{Float64}
+    sigt ::Vector{Float64}
     E    ::Vector{Float64}
     nu   ::Vector{Float64}
     rho0 ::Vector{Float64}
@@ -258,6 +260,6 @@ Points at `xp` (D×nmp, `ni` per element and axis), at rest, all of one `materia
 function PointData(xp::AbstractMatrix, ni::Integer; material=get_material())
     n = size(xp, 2)
     f(k) = fill(Float64(getfield(material, k)), n)
-    return PointData(Float64.(xp), zeros(size(xp)), Int(ni), zeros(Int, n), f(:c0), f(:cr), f(:phi), f(:Hp), f(:E), f(:nu),
+    return PointData(Float64.(xp), zeros(size(xp)), Int(ni), zeros(Int, n), f(:c0), f(:cr), f(:phi), f(:Hp), f(:sigt), f(:E), f(:nu),
                      f(:rho0), f(:n0), f(:T), f(:cp), f(:k))
 end

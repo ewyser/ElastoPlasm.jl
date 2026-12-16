@@ -50,7 +50,6 @@ scheme. Kernels take it after the points and the mesh, `(mpts, mesh, basis, …)
 - `transfer::TR`: the transfer scheme, `StdTransfer`, `TpicTransfer` or `ApicTransfer` (`basis.trsfr`,
   `get_transfer`): `p2n!` and `Bij` dispatch on it; APIC's carries its per-point matrices.
 - `e2n::VN`: each element's nodes, an `SVector{NN,T1}` per element.
-- `e2e::A`: the elements near each element, an `Adjacency` (also the non-local regularisation's neighbour search).
 - `p2n::VN`: each point's `NN` nodes (0 where a node is outside the grid), updated every step (`p2e2n`).
 - `p2e::VI`: each point's element.
 - `type::MI`: the nodes' boundary layer per axis (`D × nno`), which `BSplineBasis`'s functions depend on.
@@ -65,60 +64,28 @@ dispatches on. The rest are the arrays' types, host or device alike.
 object defeats Julia's escape analysis for `NN` above a handful and allocates per point (see `gotchas.md`).
 
 # Constructors
-    Basis{T1,T2,D,NN}(kind, transfer, e2n, e2e, p2n, p2e, type, N, ∂N)
+    Basis{T1,T2,D,NN}(kind, transfer, e2n, p2n, p2e, type, N, ∂N)
 
 `setup_basis` builds the basis of a mesh and its points, from the solver's `basis` options.
 
 See also: `Mesh`, `Point`, `get_basis`, `get_transfer`.
 """
-struct Basis{T1,T2,D,NN,K<:AbstractBasisKind,TR<:AbstractTransfer,VN,A,VI,MI,M,A3}
+struct Basis{T1,T2,D,NN,K<:AbstractBasisKind,TR<:AbstractTransfer,VN,VI,MI,M,A3}
     kind    ::K                              # BSplineBasis()/GimpBasis()/LinearBasis()/MLSBasis()
     transfer::TR                             # StdTransfer()/TpicTransfer()/ApicTransfer()
     e2n  ::VN
-    e2e  ::A                                 # an Adjacency{T1}
     p2n  ::VN
     p2e  ::VI
     type ::MI
     N    ::M
     ∂N   ::A3
 end
-function Basis{T1,T2,D,NN}(kind::K, transfer::TR, e2n::VN, e2e::A, p2n::VN, p2e::VI, type::MI, N::M,
-                           ∂N::A3) where {T1,T2,D,NN,K,TR,VN,A,VI,MI,M,A3}
-    return Basis{T1,T2,D,NN,K,TR,VN,A,VI,MI,M,A3}(kind, transfer, e2n, e2e, p2n, p2e, type, N, ∂N)
+function Basis{T1,T2,D,NN}(kind::K, transfer::TR, e2n::VN, p2n::VN, p2e::VI, type::MI, N::M,
+                           ∂N::A3) where {T1,T2,D,NN,K,TR,VN,VI,MI,M,A3}
+    return Basis{T1,T2,D,NN,K,TR,VN,VI,MI,M,A3}(kind, transfer, e2n, p2n, p2e, type, N, ∂N)
 end
 function Adapt.adapt_structure(to, basis::Basis{T1,T2,D,NN}) where {T1,T2,D,NN}
     return adapt_fields(to, basis, Basis{T1,T2,D,NN})
-end
-
-"""
-    Adjacency{T1,V}
-
-A sparse adjacency list in compressed-column form, as a `SparseMatrixCSC`'s pattern without its values: two plain
-index vectors, so it lives on a device as well as on the host. `basis.e2e` is one (the elements near each element).
-
-# Fields
-- `ptr::V`: where each column starts in `idx`: the entries of column `j` are `idx[ptr[j]:ptr[j+1]-1]`.
-- `idx::V`: the entries, column after column.
-
-`T1` is the index type, `V` the vectors' type. Read it as a sparse matrix's pattern, with `nzrange(a, j)` and
-`rowvals(a)`.
-
-# Constructors
-    Adjacency(ptr, idx)
-"""
-struct Adjacency{T1,V}
-    ptr ::V
-    idx ::V
-end
-function Adjacency(ptr::V, idx::V) where {T1,V<:AbstractVector{T1}}
-    return Adjacency{T1,V}(ptr, idx)
-end
-@adapt_struct Adjacency
-@inline function SparseArrays.nzrange(a::Adjacency, j::Integer)
-    return a.ptr[j]:(a.ptr[j+1]-1)
-end
-@inline function SparseArrays.rowvals(a::Adjacency)
-    return a.idx
 end
 
 """

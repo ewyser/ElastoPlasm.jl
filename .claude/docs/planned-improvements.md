@@ -48,7 +48,7 @@
 - **Kernel granularity**: `elast!` is the model to follow — decomposed into small
   functions each doing one specific task, rather than one monolithic kernel body.
   `update.jl`'s `elastoplast`/`elasto` dispatch functions (branch on
-  `basis.which`/`stab.locking`/`nonloc.status` inline) would benefit from the same split.
+  `basis.which`/`stab.locking` inline) would benefit from the same split.
 - **Typed constitutive-model abstraction — done.** `mpts.s.cmp::Vector{CM} where
   CM<:AbstractConstitutiveModel` (`constitutive.jl`) bundles the *static* elastic+
   plastic material constants (`Gc`, `Kc`, `Hp`, `c₀`, `cᵣ`, `ϕ₀`) into one typed
@@ -163,7 +163,7 @@
   stress objects themselves (`mpts.s.σᵢ[p].p`).
 - **`PointSolidPhase.ϵpII` is `Vector{SVector{2,T2}}`**, not `Matrix{T2}` — matches the
   rest of the codebase's per-particle `Vector{SVector}` convention. Since `SVector` is
-  immutable, every in-place mutation site (`DP.jl`/`J2.jl`'s CPA updates, `nonlocal.jl`,
+  immutable, every in-place mutation site (`DP.jl`/`J2.jl`'s CPA updates,
   `update.jl`'s bulk resets) reads the whole `SVector`, rebuilds it, writes it back —
   `drucker_prager`'s internal scratch stays a mutable `MVector{2,T}` for the actual
   return-mapping algebra; only the *stored* `mpts.s.ϵpII[p]` is immutable. Measured
@@ -285,7 +285,7 @@
   `operations.md`). Done, each bit-identical on the CPU: UnifiedBackend (`lib/UnifiedBackend`) selects the device;
   the containers hold host or device arrays; the kernels are built and synchronized on the solver's backend
   (`exec_backend`); the time step has no host loop (`get_dt` and `vmax` are reductions, the `ϵpII` resets a
-  `map!`, the nonlocal element buckets built by kernels, `norm` of a column written out); `elastodynamic!`/
+  `map!`, `norm` of a column written out); `elastodynamic!`/
   `elastoplastic!` run on a device and copy back at checkpoints; saved simulations hold no kernels or devices. Tested on
   JLArrays (`test_device.jl`). Left, in order:
   1. Run `test/cuda/validate_cuda.jl` on an NVIDIA machine and fix what its compile check lists. Likely candidates,
@@ -322,7 +322,7 @@
     properties (needs a reference in `reference/library/`, e.g. Fenton & Griffiths 2008); whether zone values
     override or centre the random value (today a zone setting `c0` overrides it); independent vs
     cross-correlated fields (shared harmonics).
-- **Setup cost — `e2e` fixed; IC plot and export are what's left.** `e2e` (`init/basis/e2e.jl`)
+- **Setup cost — `e2e` fixed (then removed with non-local regularization); IC plot and export are what's left.** `e2e` (`init/basis/e2e.jl`)
   filled a `SparseMatrixCSC` entry by entry; in 1D/3D each row insert shifted all later storage, so
   the build was quadratic (3D slump `[40,10,10]`: 2.4 s; `[60,15,15]`: 28 s; 32,000 elements:
   174 s). It is now one `sparse(I, J, V)` call over `CartesianIndices`, one code path for every
@@ -375,8 +375,9 @@
 - **Implicit dynamic-relaxation MPM (Sutcliffe et al. 2026) — Algorithm 1 and plasticity
   done**, see `architecture.md`. Remaining, in order:
   1. Small cuts — addressed for DR by fixing low-solid-fraction nodes (see "Nodal solid fraction"
-     below). Original notes: the paper's aggregation (Alg. 2) is **not** planned — it only applies to
-     linear-element bases, not `bsmpm`. The intended route is to evolve a solid fraction and
+     below), and since `feat-dr-aggregation` also by the paper's aggregation (Alg. 2, `stab.aggregate`, linear-grid
+     bases only; see "Small cuts in DR: aggregation" below). Original notes, when aggregation was not planned: it
+     only applies to linear-element bases, not `bsmpm`. The intended route is to evolve a solid fraction and
      drop empty or near-empty nodes from the residual assembly, after
      `reference/library/articles/mpm/semi_implicit/xie-etal-2026-semi-implicit-double-point.pdf`. Symptom it should remove:
      occasional DR iteration spikes when the column's top surface crosses a cell edge, and
@@ -420,7 +421,54 @@
     hypothesis, not proven: surface particles get a spurious velocity gradient from the fixed nodes
     every step, which accumulates. The explicit runs were stable without it.
   - Follow-ups: an extrapolated (not zero) displacement at fixed nodes would remove the surface bias
-    but needs a reference; this stays open alongside the paper's aggregation, which is not planned.
+    but needs a reference; aggregation (`stab.aggregate`, below) is the published alternative for `gimpm`/`smpm`.
+- **Small cuts in DR: aggregation — implemented; at h = 0.25 m with plasticity both treatments fail once a basal shear band localizes (aggregation first), unless regularized (`stab.eta_vp`)**
+  (`stab.aggregate`, branch `feat-dr-aggregation`; the user chose to add it beside `sfrac`; see `architecture.md`).
+  Measured (`-t 1`, §4.3 block, 2² MPs/cell, `G = 10`; run-out = displacement of the right-most point's domain edge,
+  `max(x + ℓₓ) − 8 m`; figure `dump/aggregation/aggregation.png`):
+  - elastic, h = 1 m, 10 load steps: none 41,078 iterations, `sfrac` 5,853, aggregation 4,203; run-out 0.1887 /
+    0.1888 / 0.1870 m (aggregation 0.9% below: the uniform-stress region it makes at the free surface);
+  - von Mises, h = 1 m: none 1,204,516 (step 9 capped at 1e6), run-out 5.856 m; `sfrac` 16,058, 5.794 m; aggregation
+    16,989, 5.814 m. The paper reports 6,100–7,750 with aggregation at ζ_M = 2, so the factor of ~2 left is not
+    the small cuts (it was there with `sfrac` already);
+  - von Mises, h = 0.25 m (the `block()` default grid): `sfrac` 82,905, 6.07 m; aggregation tracks `sfrac` for 8 load
+    steps (1,829 … 12,477 iterations) and **diverges in step 9** (NaN; `relax!` now stops on a non-finite residual).
+    With 20 load steps `sfrac` finishes (127,019, 5.85 m) and aggregation fails again (a point leaves the mesh after a
+    converged step). **Cause found, not aggregation:** the collapse localizes into shear bands reaching the smooth base;
+    once their basal plastic strain passes ~1.5 the band's points tangle within a load step (perfect plasticity, no
+    regularization in DR, a band one element thick). `sfrac` fails the same way at G = 10.5; aggregation, which does
+    not hold the free surface back, gets there at G = 9.5 (its state at G matches `sfrac`'s at G + 0.5). See
+    `.claude/bug/fixed/dr-basal-shear-band-tangles-fine-block.md`, figure `dump/aggregation/cause.png`. **Viscoplastic
+    regularization removes it** (`stab.eta_vp`, Popov et al. 2025): aggregation, 20 load steps, `Hv = 5 kPa`, run-out
+    at G = 10 of 5.57 / 5.70 / 5.73 m at h = 1 / 0.5 / 0.25 m (28,303 / 58,480 / 118,674 iterations) against
+    rate-independent 5.80 / 5.88 m / fails (31,175 / 65,830); `Hv = 20 kPa` at h = 0.25 m: 5.15 m. Figure
+    `dump/aggregation/viscoplastic.png`;
+  - the §4.1 column (exact stress, gimpm, 10 load steps, h = 12.5 → 1.56 m): aggregation's stress error is 1.6 → 1.2×
+    that of none/`sfrac` (6.8e-2 → 2.6e-3 against 4.2e-2 → 2.2e-3), at the same iteration counts; Coombs et al. (2025)
+    also find "minor differences" on their column, and Sutcliffe et al. show the uniform-stress region at its top.
+  - Follow-ups: choosing η_vp (its overstress biases the run-out, 0.23 m at h = 1 m for `Hv = 5 kPa`; a scaling with h
+    or the band's strain rate is open); viscoplastic regularization of DP's apex return; a threshold on which boundary elements to aggregate (Coombs et al. aggregate
+    every boundary element, even full ones, parameter-free; Yamaguchi et al.'s occupation index 0.25–0.75 is the cited
+    alternative), which would also remove the column's accuracy cost; ζ_M = 1 with aggregation (the paper: "generally
+    still converges"); the explicit solver (Coombs et al. 2025 §3.1 give the explicit form, Eqs 15-19).
+- **Capped Drucker–Prager and viscoplasticity on the slump — done; non-local regularization dropped for it.**
+  `material.plastic = "DPC"` (Popov et al. 2025, copied from PFEMlasm with the viscous row, `retmap/CDP.jl`, see
+  `operations.md`). On the explicit slump (`slump`, capped DP with softening `Hp = −30 kPa`, `sigt = 0`, bsmpm, 10 s
+  elastic + 5 s plastic), peak plastic strain (mean of the top 1% of points) at 40×10 → 80×20:
+  local 1.49 → 2.16 (+45%), non-local `ls = 0.5 m` 1.48 → 2.11 (+43%; `ls` is below the point spacing, 0.8 / 0.4 m,
+  so it acts as local), non-local `ls = 2 m` 1.38 → 1.81 (+31%), η_vp = 1 kPa·s 1.45 → 1.97 (+36%), **η_vp = 10 kPa·s
+  1.13 → 1.18 (+4%)**. The cost of 10 kPa·s: the slide advances ~1 m less (crest 36.7 → 35.6 m). Figure
+  `dump/slump_vp/slump_epII.png`. **The user then chose to drop `nonloc` and prefer viscoplasticity** (branch
+  `feat-dr-aggregation`, after the capped DP commit): the `nonloc` section and `Solver` field, the two non-local kernels,
+  the element buckets they read (`element_particles`), `basis.e2e` and `Adjacency` (no other reader) are gone; `ϵpII[2]`
+  stays, the step's starting plastic strain the return maps soften from. Old defaults ran non-local (ls = 0.5 m): the
+  new defaults equal the old code with `nonloc = false`, bit for bit (`-t 1`, short DP, VM·gimpm·APIC and
+  DPC·η_vp slumps); `test_workflow`'s non-local axis became `eta_vp ∈ {0, 1 kPa·s}`. The `slump` example sets
+  `eta_vp = 1.0e4` itself; the package default stays 0 (the user's choice, on the recommendation that a value is
+  case-specific and that the explicit `Hv = η_vp/Δt`, Δt ≈ 0.03 s, and dynamic relaxation's Δt = 1 s per load step make
+  the same η_vp ~30× apart). Open: a dimensionless setting (e.g. `η_vp = β·c/ε̇_ref`), one meaning of Δt across the two
+  solvers, DP's apex return without regularization; then a package default. Also open: η_vp's choice, an overstress
+  `η_vp·ε̇` whose length scale depends on the strain rate (only two meshes checked).
 - **`get_dt` against Nakamura et al. (2023) Eq 35.** Since the smallest-cell fix
   (`.claude/bug/fixed/get-dt-maximum-over-axes.md`) the step is `0.5·min_d h_d/(c_max + v_max,d)`. Eq 35
   uses the speed `‖v_p‖` (not the largest component per axis, which is smaller by up to √D) and

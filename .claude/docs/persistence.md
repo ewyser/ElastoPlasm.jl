@@ -67,6 +67,10 @@ so that a device's arrays fit them), `MeshProperties` holds static vectors, and 
 vectors) instead of a `SparseMatrixCSC`: `.jld2` files written before don't load, and `load_simulation` says so (a
 file whose stored types no longer match is not a `Simulation` once read); set them up again from their case TOML.
 
+**Format change:** non-local regularization was removed (on `feat-dr-aggregation`, for viscoplasticity, `stab.eta_vp`): `Solver` lost its
+`nonloc` field and `Basis` its `e2e`, so `.jld2` files written before don't load; set them up again from their case TOML.
+A case TOML with an `[settings.options.nonloc]` table is refused as an unknown option; delete the table.
+
 **Format change:** the solver structs gained `run` (the run settings) and `case` (stored as `nothing`), and `Simulation`
 lost `workflow`/`lstps` (now `problem.solver.run`) (`refactor-solver-split`), so `.jld2` files written before don't
 load; `load_simulation` says so. Set them up again from their case TOML.

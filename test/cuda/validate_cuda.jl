@@ -42,19 +42,20 @@ println("device: ", report["device"]["name"], ", backend ", EP.exec_backend(Solv
 
 # ---- 2. every configuration compiles and runs a few steps
 configs = [
-    "defaults: bsmpm, std, DP, Hencky, nonlocal, MUSL, F-bar" => (;),
+    "defaults: bsmpm, std, DP, Hencky, MUSL, F-bar" => (;),
     "GIMP" => (; basis=(; which="gimpm")), "uGIMP" => (; basis=(; which="gimpm", domain="undeformed")),
     "linear (smpm)" => (; basis=(; which="smpm")), "MLS" => (; basis=(; which="mlsmpm")),
     "TPIC" => (; basis=(; trsfr="tpic")), "APIC" => (; basis=(; trsfr="apic")), "GIMP, APIC" => (; basis=(; which="gimpm", trsfr="apic")),
     "von Mises" => (; material=(; plastic="VM")), "hypoelastic" => (; material=(; elastic="hypoelastic")),
     "improved Hencky" => (; material=(; elastic="improved_hencky")),
-    "no nonlocal, MUSL, F-bar" => (; nonloc=(; status=false), stab=(; musl=false, locking=false)),
+    "no MUSL, F-bar" => (; stab=(; musl=false, locking=false)),
+    "capped DP, viscoplastic" => (; material=(; plastic="DPC"), stab=(; eta_vp=1.0e3)),
     "Float32" => (; dtype=(; precision="32-bit precision (or single precision)")),
     "Float32, von Mises" => (; dtype=(; precision="32-bit precision (or single precision)"), material=(; plastic="VM")),
 ]
 compile = Dict{String,Any}()
 for (dims, nel) ∈ (("2D", [16, 4]), ("3D", [8, 2, 2])), (name, opts) ∈ configs
-    dims == "3D" && name ∉ ("defaults: bsmpm, std, DP, Hencky, nonlocal, MUSL, F-bar", "GIMP", "MLS", "APIC", "von Mises",
+    dims == "3D" && name ∉ ("defaults: bsmpm, std, DP, Hencky, MUSL, F-bar", "GIMP", "MLS", "APIC", "von Mises",
                             "hypoelastic", "Float32") && continue
     key = "$dims, $name"
     t = @elapsed compile[key] = try

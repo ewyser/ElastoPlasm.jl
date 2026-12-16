@@ -49,10 +49,11 @@ HAS_JLARRAYS && @eval using JLArrays
                 return EP.norm(a .- b) ≤ rtol * max(EP.norm(a), EP.norm(b))
             end
             configs = [
-                "bsmpm, std, DP, Hencky; nonlocal, MUSL, F-bar" => (;),
+                "bsmpm, std, DP, Hencky; MUSL, F-bar"           => (;),
+                "capped DP, viscoplastic"                      => (; material=(; plastic="DPC"), stab=(; eta_vp=1.0e3)),
                 "GIMP, APIC, von Mises, hypoelastic"           => (; basis=(; which="gimpm", trsfr="apic"), material=(; plastic="VM", elastic="hypoelastic")),
                 "MLS, TPIC, DP, Hencky"                        => (; basis=(; which="mlsmpm", trsfr="tpic")),
-                "linear, std, von Mises; no stabilisation"     => (; basis=(; which="smpm"), material=(; plastic="VM"), nonloc=(; status=false), stab=(; musl=false, locking=false)),
+                "linear, std, von Mises; no stabilisation"     => (; basis=(; which="smpm"), material=(; plastic="VM"), stab=(; musl=false, locking=false)),
                 "Float32"                                      => (; dtype=(; precision="32-bit precision (or single precision)")),
             ]
             for (name, opts) ∈ configs

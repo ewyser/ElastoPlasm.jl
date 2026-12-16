@@ -7,7 +7,7 @@ Quasi-static self-weight loading by implicit dynamic relaxation (Sutcliffe et al
 Algorithm 1): gravity is applied in `lstps` uniform load steps, `g = (k/lstps)·G` at step
 `k`, each solved to `‖R‖/‖fᵉˣᵗ‖ < tol` by `relax!`. Returns the DR iteration count of each
 load step. `plastic=true` adds the `material.plastic` return mapping inside every DR
-iteration (non-local regularization is not applied). Finite strain only. To change `lstps` or
+iteration (viscoplastic with `stab.eta_vp`). Finite strain only. To change `lstps` or
 `tol` from `execute!`, pass a closure, e.g.
 `workflows = [(a...) -> elastoquasistatic!(a...; lstps=40)]`.
 """
@@ -16,7 +16,7 @@ function elastoquasistatic!(mpts::Point{T1,T2,D,CM,ST},mesh::Mesh{T1,T2,D},basis
     host_only(instr, "elastoquasistatic!")
     ST <: LogarithmicStrain || throw(ArgumentError("elastoquasistatic! is finite-strain only: material.elastic=\"hypoelastic\" is not supported"))
     its  = zeros(Int, lstps)
-    sf   = node_exclusion(mpts,mesh,instr)
+    sf   = instr.stab.aggregate ? nothing : node_exclusion(mpts,mesh,instr)   # aggregation replaces sfrac
     prog = Progress(lstps;dt=0.5,desc="Solving elastoquasistatic...",barlen=10)
     for k ∈ 1:lstps
         g  = get_g(mesh.prprt; G=T2(G*k/lstps))

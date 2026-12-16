@@ -225,7 +225,7 @@
             @test all(f -> getfield(x, f) isa EP.AbstractTransfer || getfield(y, f) == getfield(x, f), fieldnames(typeof(x)))
         end
         @test EP.Adapt.adapt(Array, p.basis).transfer.Bᵢⱼ == p.basis.transfer.Bᵢⱼ
-        @test isbits(p.mesh.prprt) && p.basis.e2e isa EP.Adjacency                         # plain value; index vectors
+        @test isbits(p.mesh.prprt)                                                          # a plain value
     end
     @testset "workflows and a short run" begin
         s = mkcase(; L=[20, 4, 10], nel=[20, 4, 10], zones=[Zone("soil", Block([0, 0], [20, 6]))],

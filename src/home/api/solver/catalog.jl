@@ -16,7 +16,8 @@ function get_catalog()
     m, r, w = get_material(), get_run(), get_workflows()
     zone = [catalog_field("c0"; label="c₀ [kPa]", scale=1e-3, default=m.c0),
             catalog_field("cr"; label="cᵣ [kPa]", scale=1e-3, default=m.cr),
-            catalog_field("phi"; label="φ [°]", scale=180/π, default=m.phi, show_if=Dict("material.plastic" => ["DP"])),
+            catalog_field("phi"; label="φ [°]", scale=180/π, default=m.phi, show_if=Dict("material.plastic" => ["DP", "DPC"])),
+            catalog_field("sigt"; label="σₜ [kPa]", scale=1e-3, default=m.sigt, show_if=Dict("material.plastic" => ["DPC"])),
             catalog_field("T"; label="T [K]", default=m.T), catalog_field("E"; label="E [MPa]", scale=1e-6, default=m.E),
             catalog_field("nu"; label="ν [–]", default=m.nu), catalog_field("rho0"; label="ρ₀ [kg/m³]", default=m.rho0)]
     options = Dict{String,Any}[]
@@ -30,7 +31,7 @@ function get_catalog()
     end
     opt, def = get_option(), get_default()
     foreach(k -> walk(getfield(opt, k), getfield(def, k), string(k), String[]), keys(opt))
-    pages = ["basis", "stab", "material", "grf", "nonloc", "plot", "output", "dtype", "backend"]   # the window's order
+    pages = ["basis", "stab", "material", "grf", "plot", "output", "dtype", "backend"]   # the window's order
     page(f) = something(findfirst(==(first(split(f["key"], "."))), pages), length(pages) + 1)          # others last
     explicit, quasi = [x for x ∈ w if !quasistatic(x)], [x for x ∈ w if quasistatic(x)]
     run = [catalog_field("workflow"; kind="menu", label="workflow", values=collect(w), default=r.workflow),

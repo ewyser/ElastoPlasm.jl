@@ -30,7 +30,10 @@ its own folder (`case_folder`). A `.jld2` is a saved `Simulation`. See the diagr
   `get_default()`). Write a new example as a case constructor too.
 - `slump`: two polygons, the slope (`z = 0.625 Lx − 1.25 x`, up to the highest sub-cell boundary
   below `lz = 12.8`, i.e. whole sub-cells, as the old `get_slump` kept them) and the base layer below
-  `0.3 lz` (`phi = 7.5°`, three times warmer); 2D or 3D (extruded along y).
+  `0.3 lz` (`phi = 7.5°`, three times warmer); 2D or 3D (extruded along y). Viscoplastic by default,
+  `stab.eta_vp = 1.0e4` Pa·s (the example's own, not `get_default()`'s 0; a `stab` given merges over it field by field):
+  the user's choice once non-local regularization was dropped, see "Capped Drucker–Prager and viscoplasticity on the
+  slump" in `planned-improvements.md`. `slump(L, nel; cli()...)` keeps it (`cli()` returns only what is chosen).
 - `collapse(nel; kwargs...)`: a dry granular Drucker–Prager block `[0, w0] × [0, h0]` released
   under gravity, as MaterialPointSolver.jl's `2d_collapse.jl` reference
   (`LandslideSIM/Archive_MaterialPointSolver.jl_paper`): domain, block and material (`ρ0`, `E`, `ν`,
@@ -51,8 +54,8 @@ its own folder (`case_folder`). A `.jld2` is a saved `Simulation`. See the diagr
   `material_fields`, `setup_problem` and `setup_material_constants` are gone: a shape no polygon,
   block or ball describes is a `Region(x -> …)` zone, so there is one construction path.
 - `cli()` (`src/home/api/solver/cli.jl`) parses interactive/CLI overrides for solver
-  config; `cli(; ui=true)` prompts interactively, `cli()` with no args picks defaults
-  non-interactively — pass its result as `kwargs...` into `slump` (not into `Solver(; …)`, which refuses its
+  config; `cli(; ui=true)` prompts interactively, `cli()` with no args returns nothing (the
+  example's and `get_default()`'s values apply) — pass its result as `kwargs...` into `slump` (not into `Solver(; …)`, which refuses its
   physics sections).
 - `Solver(; dim=2, kwargs...)` (`src/home/api/solver/build.jl`) merges
   user kwargs over `get_default()` (`solver_instr`), resolves the execution backend, and builds the
@@ -111,12 +114,12 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   (`Case(; …)` until `refactor-case-in-easydraw`; ElastoPlasm cannot add a keyword constructor to EasyDraw's type);
   `case_settings` writes ElastoPlasm's typed keywords as plain settings and checks the options and run settings:
   - `properties`: by zone name, `Dict("base" => (; phi=…, T=…))`, any `get_material()` key or `v`; the settings' `zones`;
-  - `material`: overrides of `get_material()` (E, nu, rho0, c0, cr, phi, Hp, n0, T, cp, k; SI, angles in radians), the
+  - `material`: overrides of `get_material()` (E, nu, rho0, c0, cr, phi, Hp, sigt, n0, T, cp, k; SI, angles in radians), the
     settings' `defaults`;
   - `bcs`: one `[lower upper]` row per axis, `:free`/`:roller`/`:fixed` (`bcs` passed among the solver options moves
     here), the settings' `sides` through `side_axes`: x `left`/`right`, z `bottom`/`top`, and with 3 rows y
     `front`/`back`; **a roller side is not written** (roller is what a side not set is), so no dimension is needed and
-    `cli()`'s 3-row all-roller default writes nothing in 2D; a 3-row matrix that is not all roller on a 2D layout is
+    `get_default()`'s 3-row all-roller default writes nothing in 2D; a 3-row matrix that is not all roller on a 2D layout is
     refused (`check_settings`: no front/back in 2D);
   - `solver`: option overrides, physics and numerics alike, the settings' `options` in their file form
     (`option_labels`; checked against `get_default()`; `case_physics` reads the physics as `laws` and `grf`,
@@ -519,6 +522,16 @@ solver option, the zone constants and `show_if`, the run fields, as TOML), a cas
 preview points equal to the problem's, a case drawn through the editor (options, run, `check_case`, Create… writing a
 loadable `<name>_case.toml`, loading a case file), and `draw_case`'s window offscreen.
 
+`test_aggregation.jl` covers the dynamic relaxation's aggregation (`stab.aggregate`) on the §4.3 block at h = 1 m:
+the aggregated nodes (on the block's right side and top, extended from interior nodes only, weights summing to 1),
+`[E]` extending a linear field exactly, `[E]ᵀ` its adjoint, the aggregated mass equal to the dense `EᵀM̃E`, a
+two-step run, and `bsmpm` refused (by the run and by `check_case`).
+
+`test_viscoplastic.jl` checks `stab.eta_vp`: the von Mises, Drucker–Prager and capped Drucker–Prager returns keep the
+overstress `Hv·Δλ` (von Mises: its closed form, and the rate-independent limit; capped: on the cone and on the cap, on
+the surface when `Hv = 0`, and its constructor's refusal of a tensile strength), and a two-step dynamic relaxation of
+the block with it.
+
 `test_device.jl` runs the explicit workflows on a device: JLArrays (GPUArrays' reference array, on the CPU; a
 test-only dependency, `[extras]`, installed by `Pkg.test()`; the file is skipped without it), registered as a
 UnifiedBackend device, with host element access forbidden (`allowscalar(false)`). Five 2D configurations, 3D and
@@ -561,7 +574,17 @@ knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs
   `architecture.md`.
 - `stab` — `locking` (F-bar volumetric locking correction on/off), `damping`, `musl`
   (MUSL velocity reprojection on/off — lives here rather than under `basis`/`transfer`
-  since it's a stabilization technique applied regardless of transfer scheme).
+  since it's a stabilization technique applied regardless of transfer scheme), and two small-cut treatments for
+  dynamic relaxation only: `sfrac` (fix nodes below a relative solid fraction, default 0.003, `common/sfrac.jl`) and
+  `aggregate` (default `false`; aggregate the body's boundary nodes, Sutcliffe et al. 2026 Algorithm 2,
+  `dynamic_relaxation/aggregation.jl`, `gimpm`/`smpm` only; replaces `sfrac` when on).
+  `eta_vp` (default 0, rate-independent): the viscoplastic regularization viscosity η_vp [Pa·s] of the return maps,
+  Perzyna after Popov et al. (2025, Eqs 11-12) by backward Euler, MechanicsSBP's `hencky_dp` form: the returned
+  stress stays `Hv·Δλ` outside the yield surface, `Hv = η_vp/Δt` with Δt the explicit time step, or one load step
+  (1 s) in dynamic relaxation (so there `Hv = η_vp` in Pa); von Mises measures the yield function as `√(2J₂)`,
+  Drucker–Prager as `√J₂` (so the same η_vp is √2 apart); the apex return is not regularized. A numerical parameter,
+  not physics (Popov et al.: more of it converges faster but smears the band). It is what lets dynamic relaxation
+  finish the §4.3 block at h = 0.25 m (`.claude/bug/fixed/dr-basal-shear-band-tangles-fine-block.md`).
 - `bcs` — `dirichlet` boundary condition matrix, one `[lower upper]` row per dimension (a case's: its sides; given
   among a case constructor's solver options, it moves to the case)
 - `grf` — Gaussian random field for heterogeneous initial cohesion (`status` toggles it on;
@@ -572,11 +595,16 @@ knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs
 - `material` — `elastic` (`"hencky"`/`"improved_hencky"`/`"hypoelastic"` — picks both
   the strain kinematics and the elastic law, see `AbstractElasticLaw` in `lagrangian.jl`;
   `"hypoelastic"` is the small-strain Jaumann-rate path, the two Hencky laws are finite
-  strain) and `plastic` (`"DP"`/`"VM"` — the only two `setup_cmp` builds; any other value
+  strain) and `plastic` (`"DP"`/`"VM"`/`"DPC"` — the three `setup_cmp` builds; any other value
   is an `ArgumentError`; `get_constitutive_laws()` maps the names to the points' types; the `retmap` kernel
   dispatch lives on `Point`'s `CM` type parameter, not a runtime string — see "DP/J2
-  retmap kernel unification" in `planned-improvements.md`)
-- `nonloc` — non-local plastic strain regularization (`status`, `ls` length scale)
+  retmap kernel unification" in `planned-improvements.md`). `"DPC"` is the capped Drucker–Prager of Popov et al.
+  (2025, GMD 18:7035; copied from PFEMlasm, `retmap/CDP.jl`): a cone fitted to Mohr–Coulomb (`c cos φ`, `sin φ`, on
+  `√J₂`) joined smoothly to a circular tensile cap through `p = −sigt` (`sigt`, the material's tensile strength, default
+  0: no tension), no dilation, cohesion softened by `Hp` as DP's, returned by their local Newton iteration with line
+  search (§3.6), viscoplastic with `stab.eta_vp` (Eq A17's row `F − Hv·Δλ`). A cohesionless material (`cᵣ = 0`, the
+  `collapse`'s) cannot take it with `sigt = 0`: the cap would sit at the cone's apex, which `CappedDruckerPrager`
+  refuses. A return that does not converge in 50 iterations keeps its last iterate, unreported.
 - `plot` — `status`, `freq` (plot every N `Time` checkpoints), `dpi`, `what` (keys of the plottable
   quantities, `plottable()` in `quantities.jl`, e.g. `["p", "epII"]`)
 - `backend` — `select` (`"host"`, or `"device"`: a GPU UnifiedBackend registered, through its CUDA/ROCm extension,
@@ -618,17 +646,19 @@ holds, like the laws) goes into `get_physics_sections()` and a `Case` field inst
 
 ### Using `cli()`
 
-`cli(; ui::Bool=false)` turns `get_default()`'s config tree into a `Dict{Any,Any}` of
-kwargs suitable for splatting into `slump` as `cli()...` (not into `Solver(; …)`, which refuses its physics
-sections).
+`cli(; ui::Bool=false)` returns the options chosen, a `Dict{Any,Any}` of kwargs suitable for splatting into `slump` as
+`cli()...` (not into `Solver(; …)`, which refuses its physics sections). **Only what is chosen**: the example's own
+defaults (`slump`'s `stab.eta_vp`, `collapse`'s fixed base and laws) and then `get_default()` give the rest. Until the
+`slump` example got its own `eta_vp` it returned `get_default()`'s whole tree, which silently overrode every example's
+own defaults (e.g. `collapse(nel; cli()...)` lost its fixed base).
 
-- `cli()` (default, `ui=false`) — **non-interactive**, returns `get_default()`'s values
-  reshaped into the kwargs `Dict`. What you want for scripts/automated runs.
+- `cli()` (default, `ui=false`) — **non-interactive**, returns an empty `Dict`: `slump(L, nel; cli()...)` is
+  `slump(L, nel)`.
 - `cli(ui=true)` — **interactive**: first a `MultiSelectMenu` to pick which top-level
   sections to configure, then a `RadioMenu`/`MultiSelectMenu` per leaf option (nested
   sections handled recursively; sections with a `status` field skip sub-prompts when
-  answered `false`; `plot.what` gets multi-selection). Unselected sections fall back
-  to `get_default()`. Use only from a real terminal/REPL — blocks on
+  answered `false`; `plot.what` gets multi-selection). Only the selected sections are
+  returned; the others are the example's, then `get_default()`'s. Use only from a real terminal/REPL — blocks on
   `TerminalMenus.request`, never call from a non-interactive script or agent session.
 - To override specific options while using `cli()` for everything else, splat `cli()`
   first then override afterward — later kwargs win (a later section replaces the

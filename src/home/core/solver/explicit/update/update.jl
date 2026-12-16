@@ -11,12 +11,6 @@ function init_update(instr::NamedTuple; update::Dict{Symbol,Cairn} = Dict{Symbol
     update[:elast!] = elast(backend)
 
 
-    update[:nonloc_pq!] = nonlocal_pq(backend)
-    update[:nonloc_qp!] = nonlocal_qp(backend)
-    # the particles of each element, for the nonlocal neighbour search (element_particles, nonlocal.jl)
-    update[:el2p_count!] = el2p_count(backend)
-    update[:el2p_fill!]  = el2p_fill(backend)
-    update[:el2p_sort!]  = el2p_sort(backend)
     # dispatch resolves at kernel launch from Point's CM (DruckerPrager/VonMises) and ST
     # (LogarithmicStrain/InfinitesimalStrain) type parameters — see DP.jl's `retmap`
     # docstring. Unrecognized `material.plastic` strings now fail fast in `setup_cmp`
@@ -78,21 +72,11 @@ function elastoplast(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},dt
     solver.cairn.update.elast!(mpts; ndrange=mpts.nmp)
     sync(bk)
     # plastic corrector
-    if solver.nonloc.status
-        map!(e -> SVector{2,T2}(e[1], T2(0.0)), mpts.s.ϵpII, mpts.s.ϵpII)   # element-wise: any device
-        # the particles of each element bound nonlocal's neighbour search to O(nmp×k) via basis.e2e, instead of
-        # an O(nmp²) scan (see nonlocal.jl's docstring)
-        el2p = element_particles(mpts,mesh,basis,solver)
-        W    = fill!(similar(mpts.Ω), T2(0.0))
-        solver.cairn.update.nonloc_pq!(W, mpts, basis, T2(solver.nonloc.ls), el2p; ndrange=mpts.nmp)
-        sync(bk)
-        solver.cairn.update.nonloc_qp!(W, mpts, basis, T2(solver.nonloc.ls), el2p; ndrange=mpts.nmp)
-        sync(bk)
-    else
-        map!(e -> SVector{2,T2}(e[1], e[1]), mpts.s.ϵpII, mpts.s.ϵpII)
-    end
+    # the step's starting plastic strain, which the return maps soften from (ϵpII[2]) while they increment ϵpII[1]
+    map!(e -> SVector{2,T2}(e[1], e[1]), mpts.s.ϵpII, mpts.s.ϵpII)   # element-wise: any device
     # plastic return-mapping dispatcher
-    solver.cairn.update.retmap!(mpts; ndrange=mpts.nmp)
+    # (stab.eta_vp > 0) viscoplastic regularization, overstress η_vp·Δλ/Δt (Popov et al. 2025)
+    solver.cairn.update.retmap!(mpts, T2(solver.stab.eta_vp)/dt; ndrange=mpts.nmp)
     sync(bk)
     # update mp's coordinates
     solver.cairn.update.coords!(mpts, mesh; ndrange=mpts.nmp)

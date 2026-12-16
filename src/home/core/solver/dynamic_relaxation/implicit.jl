@@ -1,7 +1,7 @@
 # Implicit quasi-static MPM by dynamic relaxation (DR), after Sutcliffe, Coombs, Zhang, Duddu,
 # Pretti & Augarde (2026), "A Matrix-Free, Scalable, and Robust Implicit Material Point
-# Method", IJNME 127:e70384 — Algorithm 1 (no aggregation). Equation numbers below refer to
-# that paper.
+# Method", IJNME 127:e70384 — Algorithm 1, and Algorithm 2 with aggregation (`stab.aggregate`,
+# `aggregation.jl`). Equation numbers below refer to that paper.
 
 function init_implicit(instr::NamedTuple; implicit::Dict{Symbol,Cairn} = Dict{Symbol,Cairn}())
     backend = exec_backend(instr)   # the solver's device (backend.exec), CPU() for the host
@@ -48,7 +48,9 @@ until `‖R‖/‖fᵉˣᵗ‖ < tol` over the free degrees of freedom. With `pl
 goes through `retmap!` after `elast!`, each iteration starting again from the load step's
 converged plastic strain (the same `ϵpII[2] ← ϵpII[1]` seeding as the explicit path) — the
 elastic strain itself is reset by `dr_kinematics` — so no plastic state carries from one
-iteration to the next.
+iteration to the next. With `instr.stab.aggregate` (Algorithm 2) the nodes on the body's boundary
+are aggregated (`aggregation`): the unknowns are the other nodes' `Δu`, the residual is `[E]ᵀ{R}`
+(Eq 10), the mass `[E]ᵀ[M̃][E]` (Eq 42), the damping Eq 43, the update Eqs 44-47.
 """
 function relax!(mpts::Point{T1,T2,D},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},g::AbstractVector{T2},instr::S; tol::T2=T2(1e-9), itmax::Int=1_000_000, plastic::Bool=false, sf=nothing) where {T1,T2,D,S<:Solver{T1,T2,D}}
     bk = exec_backend(instr)
@@ -61,10 +63,16 @@ function relax!(mpts::Point{T1,T2,D},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},g
     free = .!mesh.s.bcs.status .& (M̃ .> T2(0.0))'
     # (if stab.sfrac > 0) fix ill-conditioned nodes: exclude them from the update, residual and damping
     sf === nothing || (free .&= .!inactive_nodes!(sf.inactive,sf.r,mpts,mesh,basis,sf.V,instr)')
+    # (if stab.aggregate) aggregate the boundary nodes: no longer unknowns, extended from interior elements (Eqs 9-13, 42)
+    ag   = instr.stab.aggregate ? aggregation(mpts,mesh,basis) : nothing
+    if ag !== nothing
+        free .&= .!ag.isagg'
+        ag    = aggregated_mass(M̃, ag, free, mesh.s.bcs.status)
+    end
     fᵉˣᵗ = g .* mesh.s.m'
     nfᵉˣᵗ = norm(fᵉˣᵗ)
-    # midpoint starter v₋½ = −½ΔT M̃⁻¹ fᵉˣᵗ
-    v    = [free[d,no] ? -T2(0.5) * fᵉˣᵗ[d,no] / M̃[no] : T2(0.0) for d ∈ 1:D, no ∈ axes(free,2)]
+    # midpoint starter v₋½ = −½ΔT M̃⁻¹ fᵉˣᵗ (Eq 47 with aggregation)
+    v    = mass_solve(M̃, ag, -T2(0.5) .* aggregate_residual(fᵉˣᵗ, ag), free)
     oobf₀ = similar(mesh.s.oobf)
     α     = T2(0.0)
     ϵpIIₙ = [SVector{2,T2}(ϵ[1], ϵ[1]) for ϵ ∈ mpts.s.ϵpII]
@@ -77,35 +85,38 @@ function relax!(mpts::Point{T1,T2,D},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},g
         sync(bk)
         if plastic
             copyto!(mpts.s.ϵpII, ϵpIIₙ)
-            instr.cairn.update.retmap!(mpts; ndrange=mpts.nmp)
+            instr.cairn.update.retmap!(mpts, T2(instr.stab.eta_vp); ndrange=mpts.nmp)   # one load step is Δt = 1 s
             sync(bk)
         end
         instr.cairn.implicit.fint!(mpts, mesh, basis, g; ndrange=mpts.nmp)
         sync(bk)
-        r = sqrt(sum(abs2, mesh.s.oobf[free]))
+        R = aggregate_residual(mesh.s.oobf, ag)
+        r = sqrt(sum(abs2, R[free]))
         r / nfᵉˣᵗ < tol && return it
-        # critical damping α = 2ω₀ from the Rayleigh quotient (Eqs 39-40), fⁱⁿᵗᵢ − fⁱⁿᵗᵢ₋₁ = −(oobfᵢ − oobfᵢ₋₁)
+        isfinite(r) || error("relax!: the residual is not finite at iteration $it (the relaxation diverged)")
+        # critical damping α = 2ω₀ from the Rayleigh quotient (Eqs 39-40, 43), fⁱⁿᵗᵢ − fⁱⁿᵗᵢ₋₁ = −(Rᵢ − Rᵢ₋₁)
         if it > 0
-            num = den = T2(0.0)
+            num = T2(0.0)
             for no ∈ axes(free,2), d ∈ 1:D
                 free[d,no] || continue
-                num += v[d,no] * (oobf₀[d,no] - mesh.s.oobf[d,no])
-                den += v[d,no]^2 * M̃[no]
+                num += v[d,no] * (oobf₀[d,no] - R[d,no])
             end
+            den = mass_norm(M̃, ag, v, free)
             α   = num > T2(0.0) && den > T2(0.0) ? min(T2(2.0) * sqrt(num / den), T2(1.9)) : T2(0.0)
         end
-        copyto!(oobf₀, mesh.s.oobf)
-        # midpoint update of fictitious velocity (Eq 32) and displacement increment (Eq 33)
+        copyto!(oobf₀, R)
+        # midpoint update of fictitious velocity (Eqs 32, 44) and displacement increment (Eqs 33, 45), extended (Eq 46)
         c₁, c₂ = (T2(2.0) - α) / (T2(2.0) + α), T2(2.0) / (T2(2.0) + α)
+        v    .= c₁ .* v .+ mass_solve(M̃, ag, c₂ .* R, free)
         for no ∈ axes(free,2)
             Δu = MVector(mesh.s.v[no])
             for d ∈ 1:D
                 free[d,no] || continue
-                v[d,no] = c₁ * v[d,no] + c₂ * mesh.s.oobf[d,no] / M̃[no]
-                Δu[d]  += v[d,no]
+                Δu[d] += v[d,no]
             end
             mesh.s.v[no] = SVector(Δu)
         end
+        extend!(mesh.s.v, ag)
     end
     @warn "relax!: no convergence after $itmax iterations"
     return itmax

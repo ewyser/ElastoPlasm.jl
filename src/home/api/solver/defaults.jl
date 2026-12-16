@@ -6,7 +6,7 @@ export get_default
 Return default configuration values for the solver.
 
 # Returns
-- `NamedTuple`: Default configuration values for simulation, including precision, basis, deformation framework, mapping scheme, locking mitigation, random field generator, plasticity, non-local regularization, plotting options, and performance mode.
+- `NamedTuple`: Default configuration values for simulation, including precision, basis, deformation framework, mapping scheme, locking mitigation, random field generator, plasticity, plotting options, and performance mode.
 
 # Example
 ```julia
@@ -17,7 +17,8 @@ println(cfg.basis.which)  # prints the default basis type
 # Configuration Keys
 - `:dtype`    — Arithmetic precision (e.g., 64 for Float64)
 - `:basis`    — Shape function type/options, and the P2G/G2P transfer scheme and its blend knob, and GIMP's particle-domain update (`domain`)
-- `:stab`     — Numerical stabilization (F-bar locking correction, damping, MUSL reprojection)
+- `:stab`     — Numerical stabilization (F-bar locking correction, damping, MUSL reprojection, the small-cut treatments of
+  dynamic relaxation, viscoplastic regularization `eta_vp`)
 - `:bcs`      — Boundary condition settings
 - `:grf`     — Gaussian Random Field generator options
 - `:material` — Plastic constitutive model (`plastic`) and strain formulation/elastic
@@ -26,7 +27,6 @@ println(cfg.basis.which)  # prints the default basis type
   both imply finite/logarithmic strain and differ only in the volumetric elastic law.
   `Point`'s `ST`/`EL` type parameters are both derived from this single key in
   `build_solid_phase` — there is no separate strain-formulation config key.
-- `:nonloc`  — Non-local regularization options
 - `:plot`    — Plotting options
 """
 function get_default()
@@ -48,6 +48,8 @@ function get_default()
             damping = 0.1,
             musl = true,
             sfrac = 0.003,  # dynamic relaxation only: fix nodes whose relative solid fraction is below this (0 = off), see sfrac.jl
+            aggregate = false,  # dynamic relaxation only: aggregate boundary nodes (gimpm, smpm; replaces sfrac), see aggregation.jl
+            eta_vp = 0.0,  # viscoplastic regularization viscosity η_vp [Pa·s], Perzyna (Popov et al. 2025): overstress η_vp·Δλ/Δt, Δt the time step or one load step (1 s); 0 = rate-independent
         ),
         bcs   = (;
             dirichlet = [
@@ -68,10 +70,6 @@ function get_default()
         material = (;
             plastic = "DP",
             elastic = "hencky",
-        ),
-        nonloc = (;
-            status=true,
-            ls=0.5,
         ),
         plot  = (;
             status = true,

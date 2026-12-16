@@ -14,7 +14,7 @@ separate strain-formulation config key. `"hypoelastic"` → `InfinitesimalStrain
 `HypoelasticSolid`; `"hencky"`/`"improved_hencky"` → `LogarithmicStrain`+
 (`HenckySolid`/`ImprovedHenckySolid`). `CM` (the constitutive-model type
 of `cmp`) is picked by `laws.plastic` (`get_constitutive_laws().plastic`): `DruckerPrager` for `"DP"`,
-`VonMises` for `"VM"` — see `setup_cmp`.
+`VonMises` for `"VM"`, `CappedDruckerPrager` for `"DPC"` — see `setup_cmp`.
 """
 function build_solid_phase(T1,T2,D,laws,pts::PointData,v0)
     L  = D*D
@@ -25,7 +25,7 @@ function build_solid_phase(T1,T2,D,laws,pts::PointData,v0)
     elastic = table_value(get_constitutive_laws().elastic, laws.elastic, "material.elastic")
     ST   = elastic.strain{T2}
     EL   = elastic.law
-    cmp = setup_cmp(nmp, T2.(pts.c0), T2.(pts.cr), T2.(pts.phi); E=T2.(pts.E), ν=T2.(pts.nu), Hp=T2.(pts.Hp), D=Int(D),
+    cmp = setup_cmp(nmp, T2.(pts.c0), T2.(pts.cr), T2.(pts.phi); E=T2.(pts.E), ν=T2.(pts.nu), Hp=T2.(pts.Hp), sigt=T2.(pts.sigt), D=Int(D),
                     constitutive=laws.plastic)
     CM  = eltype(cmp)
 
