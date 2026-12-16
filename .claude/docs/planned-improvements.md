@@ -485,3 +485,18 @@
   NaN input, whose 3×3 symmetric `eigen` is ~4000× slower than a valid one. Its `elast` number is
   therefore meaningless since the 3D storage; benchmark each kernel on a valid, reset state (as
   the scratch `elastbench.jl` did: 56 → 74 µs), then regenerate the baseline deliberately.
+- **A shared description and PFEMlasm's API — in progress** (branch `feat-continuum`, the user's plan of 2026-12-16;
+  each phase committed there, merged into `dev` only once all are validated). Done: (1) EasyDraw synced with PFEMDraw
+  (the file by part, groups and the Boundaries page, the sequence and the Workflow page); (2) every example a case file
+  (`operations.md`); (3) the description in EasyDraw (`lib/EasyDraw/src/description/`, copied from PFEMlasm's
+  `src/continuum/` and `src/case/read.jl`): `Continuum` (`Space`, `Material`, `Fields`) and `Evolution` (`Period`s
+  under `Conditions`), read by `case_continuum`/`case_evolution` with a catalog, `description_catalog()` (the shared
+  keys `material.*`, `fields.*`, `evolution.*`) merged with a host's (`merge_catalogs`). The material is data: a
+  `Model` is a name and parameters, the law a name; each method maps them. Differences from PFEMlasm: 3D spaces (front
+  and back sides), the cohesion softening `Hp`, `cr` among the shared keys, a side not set is `free` (ElastoPlasm's
+  files leave roller sides out today, so they must write them once they use the shared keys). ElastoPlasm does not
+  read it yet. Left: (4) ElastoPlasm on the full API (`discretize`, `sequence`, `solve!`; a period static → dynamic
+  relaxation, dynamic → explicit), its examples in the shared keys, with the shared meanings decided on 2026-11-14 (von
+  Mises `c0` as √J₂, so κ = √2·c0; 2D Drucker–Prager by Popov et al. Eq 13, which changes results; `rho_s` and `n0`
+  instead of `rho0`); planned with a before/after class diagram first. Not in the description yet: an initial velocity
+  (the `collision` example's `v`), displacements and loads along y in 3D.
