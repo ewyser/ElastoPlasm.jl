@@ -463,7 +463,11 @@
   the element buckets they read (`element_particles`), `basis.e2e` and `Adjacency` (no other reader) are gone; `ϵpII[2]`
   stays, the step's starting plastic strain the return maps soften from. Old defaults ran non-local (ls = 0.5 m): the
   new defaults equal the old code with `nonloc = false`, bit for bit (`-t 1`, short DP, VM·gimpm·APIC and
-  DPC·η_vp slumps); `test_workflow`'s non-local axis became `eta_vp ∈ {0, 1 kPa·s}`. Open: η_vp's choice, an overstress
+  DPC·η_vp slumps); `test_workflow`'s non-local axis became `eta_vp ∈ {0, 1 kPa·s}`. The `slump` example sets
+  `eta_vp = 1.0e4` itself; the package default stays 0 (the user's choice, on the recommendation that a value is
+  case-specific and that the explicit `Hv = η_vp/Δt`, Δt ≈ 0.03 s, and dynamic relaxation's Δt = 1 s per load step make
+  the same η_vp ~30× apart). Open: a dimensionless setting (e.g. `η_vp = β·c/ε̇_ref`), one meaning of Δt across the two
+  solvers, DP's apex return without regularization; then a package default. Also open: η_vp's choice, an overstress
   `η_vp·ε̇` whose length scale depends on the strain rate (only two meshes checked).
 - **`get_dt` against Nakamura et al. (2023) Eq 35.** Since the smallest-cell fix
   (`.claude/bug/fixed/get-dt-maximum-over-axes.md`) the step is `0.5·min_d h_d/(c_max + v_max,d)`. Eq 35

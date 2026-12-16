@@ -30,7 +30,11 @@ its own folder (`case_folder`). A `.jld2` is a saved `Simulation`. See the diagr
   `get_default()`). Write a new example as a case constructor too.
 - `slump`: two polygons, the slope (`z = 0.625 Lx − 1.25 x`, up to the highest sub-cell boundary
   below `lz = 12.8`, i.e. whole sub-cells, as the old `get_slump` kept them) and the base layer below
-  `0.3 lz` (`phi = 7.5°`, three times warmer); 2D or 3D (extruded along y).
+  `0.3 lz` (`phi = 7.5°`, three times warmer); 2D or 3D (extruded along y). Viscoplastic by default,
+  `stab.eta_vp = 1.0e4` Pa·s (the example's own, not `get_default()`'s 0; a `stab` given merges over it field by field):
+  the user's choice once non-local regularization was dropped, see "Capped Drucker–Prager and viscoplasticity on the
+  slump" in `planned-improvements.md`. **`cli()...` passes `eta_vp = 0`** (its `stab` is `get_default()`'s whole
+  section), so the standard smoke test `slump(L, nel; cli()...)` runs rate-independent, as `test_setup`'s slumps do.
 - `collapse(nel; kwargs...)`: a dry granular Drucker–Prager block `[0, w0] × [0, h0]` released
   under gravity, as MaterialPointSolver.jl's `2d_collapse.jl` reference
   (`LandslideSIM/Archive_MaterialPointSolver.jl_paper`): domain, block and material (`ρ0`, `E`, `ν`,
