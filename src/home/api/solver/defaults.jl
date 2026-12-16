@@ -48,6 +48,7 @@ function get_default()
             damping = 0.1,
             musl = true,
             sfrac = 0.003,  # dynamic relaxation only: fix nodes whose relative solid fraction is below this (0 = off), see sfrac.jl
+            aggregate = false,  # dynamic relaxation only: aggregate boundary nodes (gimpm, smpm; replaces sfrac), see aggregation.jl
         ),
         bcs   = (;
             dirichlet = [

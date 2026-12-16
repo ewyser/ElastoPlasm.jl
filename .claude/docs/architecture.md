@@ -38,7 +38,7 @@ ElastoPlasm: how a case is read and solved
 │                          laws, grf, thermal)             │   │ solution ::String      explicit | implicit               │
 │ case_folder(case), case_points(case, mesh)               │   │ dtype    ::NamedTuple  precision: T1, T2                 │
 └──────────────────────────────────────────────────────────┘   │ basis    ::NamedTuple  which, trsfr, C_pf, domain        │
-                                                               │ stab     ::NamedTuple  locking, damping, musl, sfrac     │
+                                                               │ stab     ::NamedTuple  locking, damping, musl, sfrac, …  │
                                                                │ nonloc   ::NamedTuple  status, ls                        │
                                                                │ plot     ::NamedTuple                                    │
                                                                │ output   ::NamedTuple                                    │
@@ -298,6 +298,20 @@ commit to be the *only* behavior change from this refactor; not a regression.
   brings this run to ~16k iterations at a <1% run-out bias. Re-assembling `M̃` every iteration (§4.3's variants, with
   Eq 51's `M_p = K` for yielding points) was tried and did not help, so the mass stays
   assembled once per load step.
+
+  **Aggregation, the paper's Algorithm 2, is the other option** (`stab.aggregate`, branch `feat-dr-aggregation`,
+  `dynamic_relaxation/aggregation.jl`; it replaces `sfrac` when on; `gimpm` and `smpm` only, since `[E]` samples the
+  linear element's basis and needs nodal values as unknowns, which `check_case` and `occupied_elements` enforce).
+  Per load step, after Coombs et al. (2025, CMAME 442:118012, §3.1): the occupied elements (GIMP: every element a
+  point's domain overlaps; standard: the element holding the point); interior ones have no face bordering an
+  unoccupied element (the mesh's own sides do not count); the nodes of occupied elements that belong to no interior
+  element are aggregated, each extended from the interior element across a face of its boundary element (else the
+  closest by centre) with that element's bilinear basis, extrapolated (`Eᵦⱼ = Nⱼ(xᵦ)`, Eq 11; at most 1.5 h away,
+  weights up to 4 at a corner). `relax!` then iterates on the other nodes: residual `[E]ᵀ{R}` (Eq 10), mass
+  `[E]ᵀ[M̃][E]` (Eq 42, block-diagonal, factorized per axis by sparse Cholesky), damping Eq 43, update Eqs 44-47; an
+  aggregated node fixed along an axis has no row there. The path without aggregation is bit-identical to before (the
+  same arithmetic through `mass_solve`/`mass_norm`/`aggregate_residual`). Results and an open divergence: "Small cuts
+  in DR" in `planned-improvements.md`.
 
 ## Open/resolved issues
 

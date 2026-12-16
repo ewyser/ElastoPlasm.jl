@@ -42,7 +42,7 @@ What to know before running. For a case, its geometry and physics: an error when
 material points); warnings for a zone reaching outside the domain or without points (covered by later zones, or
 thinner than a sub-cell); the points and elements. With a solver, also how it solves the case: errors
 for an option contradicting the workflow (`solution`, or the quasi-static workflows with
-`material.elastic = "hypoelastic"`); warnings for non-square cells under dynamic relaxation (slow convergence),
+`material.elastic = "hypoelastic"`, `stab.aggregate` on a basis other than `gimpm`/`smpm`); warnings for non-square cells under dynamic relaxation (slow convergence),
 `tg > te` (the gravity ramp is cut at `te`), 32-bit precision with GIMP (fails at the first step, see
 `.claude/bug/known/gimpm-32bit-nan-first-step.md`); the load steps, or the estimated first time step and step count
 (`estimate_dt`). The drawing window shows a solver's (`draw_case`).
@@ -69,6 +69,8 @@ function check_case(s::Case, solver::Solver)
     (solver.solution == "implicit") != qs && push!(errors, "The option solution = $(solver.solution) contradicts the workflow $(run.workflow).")
     qs && case_physics(s).laws.elastic == "hypoelastic" &&
         push!(errors, "elastoquasistatic! is finite strain only: material.elastic = hypoelastic is not supported.")
+    qs && solver.stab.aggregate && solver.basis.which ∉ ("gimpm", "smpm") &&
+        push!(errors, "stab.aggregate needs a basis on a linear grid (gimpm, smpm), not $(solver.basis.which).")
     h = L ./ nel
     qs && maximum(h) > 1.01*minimum(h) && push!(warnings, "Cells are not square: dynamic relaxation converges slowly on elongated cells.")
     !qs && run.tg > run.te && push!(warnings, "tg > te: the gravity ramp is cut at te.")

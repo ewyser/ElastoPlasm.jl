@@ -40,6 +40,7 @@ function get_option()
                 damping = ("Select damping coefficient",[0.0, 0.1, 0.2, 0.4]),
                 musl = ("Enable musl update",[true, false]),
                 sfrac = ("Select solid-fraction threshold for fixing nodes in dynamic relaxation (0 = off)",[0.003, 0.0]),
+                aggregate = ("Aggregate boundary nodes in dynamic relaxation (gimpm, smpm; replaces sfrac)",[false, true]),
             ),
             grf   = (
                 status = ("Enable Gaussian Random Field ",[true, false]),

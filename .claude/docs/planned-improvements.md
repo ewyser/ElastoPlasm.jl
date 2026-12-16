@@ -421,6 +421,26 @@
     every step, which accumulates. The explicit runs were stable without it.
   - Follow-ups: an extrapolated (not zero) displacement at fixed nodes would remove the surface bias
     but needs a reference; this stays open alongside the paper's aggregation, which is not planned.
+- **Small cuts in DR: aggregation — implemented, robust at h = 1 m, diverges at h = 0.25 m with plasticity**
+  (`stab.aggregate`, branch `feat-dr-aggregation`; the user chose to add it beside `sfrac`; see `architecture.md`).
+  Measured (`-t 1`, §4.3 block, 2² MPs/cell, `G = 10`; run-out = displacement of the right-most point's domain edge,
+  `max(x + ℓₓ) − 8 m`; figure `dump/aggregation/aggregation.png`):
+  - elastic, h = 1 m, 10 load steps: none 41,078 iterations, `sfrac` 5,853, aggregation 4,203; run-out 0.1887 /
+    0.1888 / 0.1870 m (aggregation 0.9% below: the uniform-stress region it makes at the free surface);
+  - von Mises, h = 1 m: none 1,204,516 (step 9 capped at 1e6), run-out 5.856 m; `sfrac` 16,058, 5.794 m; aggregation
+    16,989, 5.814 m. The paper reports 6,100–7,750 with aggregation at ζ_M = 2, so the factor of ~2 left is not
+    the small cuts (it was there with `sfrac` already);
+  - von Mises, h = 0.25 m (the `block()` default grid): `sfrac` 82,905, 6.07 m; aggregation tracks `sfrac` for 8 load
+    steps (1,829 … 12,477 iterations) and **diverges in step 9** (NaN; `relax!` now stops on a non-finite residual).
+    With 20 load steps `sfrac` finishes (127,019, 5.85 m) and aggregation fails again (a point leaves the mesh after a
+    converged step). See `.claude/bug/known/dr-aggregation-diverges-fine-block.md`;
+  - the §4.1 column (exact stress, gimpm, 10 load steps, h = 12.5 → 1.56 m): aggregation's stress error is 1.6 → 1.2×
+    that of none/`sfrac` (6.8e-2 → 2.6e-3 against 4.2e-2 → 2.2e-3), at the same iteration counts; Coombs et al. (2025)
+    also find "minor differences" on their column, and Sutcliffe et al. show the uniform-stress region at its top.
+  - Follow-ups: the divergence above; a threshold on which boundary elements to aggregate (Coombs et al. aggregate
+    every boundary element, even full ones, parameter-free; Yamaguchi et al.'s occupation index 0.25–0.75 is the cited
+    alternative), which would also remove the column's accuracy cost; ζ_M = 1 with aggregation (the paper: "generally
+    still converges"); the explicit solver (Coombs et al. 2025 §3.1 give the explicit form, Eqs 15-19).
 - **`get_dt` against Nakamura et al. (2023) Eq 35.** Since the smallest-cell fix
   (`.claude/bug/fixed/get-dt-maximum-over-axes.md`) the step is `0.5·min_d h_d/(c_max + v_max,d)`. Eq 35
   uses the speed `‖v_p‖` (not the largest component per axis, which is smaller by up to √D) and

@@ -519,6 +519,11 @@ solver option, the zone constants and `show_if`, the run fields, as TOML), a cas
 preview points equal to the problem's, a case drawn through the editor (options, run, `check_case`, Create… writing a
 loadable `<name>_case.toml`, loading a case file), and `draw_case`'s window offscreen.
 
+`test_aggregation.jl` covers the dynamic relaxation's aggregation (`stab.aggregate`) on the §4.3 block at h = 1 m:
+the aggregated nodes (on the block's right side and top, extended from interior nodes only, weights summing to 1),
+`[E]` extending a linear field exactly, `[E]ᵀ` its adjoint, the aggregated mass equal to the dense `EᵀM̃E`, a
+two-step run, and `bsmpm` refused (by the run and by `check_case`).
+
 `test_device.jl` runs the explicit workflows on a device: JLArrays (GPUArrays' reference array, on the CPU; a
 test-only dependency, `[extras]`, installed by `Pkg.test()`; the file is skipped without it), registered as a
 UnifiedBackend device, with host element access forbidden (`allowscalar(false)`). Five 2D configurations, 3D and
@@ -561,7 +566,10 @@ knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs
   `architecture.md`.
 - `stab` — `locking` (F-bar volumetric locking correction on/off), `damping`, `musl`
   (MUSL velocity reprojection on/off — lives here rather than under `basis`/`transfer`
-  since it's a stabilization technique applied regardless of transfer scheme).
+  since it's a stabilization technique applied regardless of transfer scheme), and two small-cut treatments for
+  dynamic relaxation only: `sfrac` (fix nodes below a relative solid fraction, default 0.003, `common/sfrac.jl`) and
+  `aggregate` (default `false`; aggregate the body's boundary nodes, Sutcliffe et al. 2026 Algorithm 2,
+  `dynamic_relaxation/aggregation.jl`, `gimpm`/`smpm` only; replaces `sfrac` when on).
 - `bcs` — `dirichlet` boundary condition matrix, one `[lower upper]` row per dimension (a case's: its sides; given
   among a case constructor's solver options, it moves to the case)
 - `grf` — Gaussian random field for heterogeneous initial cohesion (`status` toggles it on;
