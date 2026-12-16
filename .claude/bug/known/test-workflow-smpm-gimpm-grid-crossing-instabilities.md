@@ -15,7 +15,8 @@ stage. Two departures from GIMP's published requirements, exposed by F-bar:
    there); at a roller the ghost nodes should mirror the normal velocity (Steffen §3.4.2), which skipping does not.
 2. **Domains outgrow the GIMP formula.** `S∂S` (Bardenhagen & Kober's piecewise form, as AMPLE) holds for
    `ℓ ≤ h/2`, the 4-node stencil for `ℓ ≤ h`; the stretch update (Charlton et al. 2017, AMPLE Eq 34) let a base
-   particle reach `ℓ_x = 2.8 m` in `h = 1.6 m` cells.
+   particle reach `ℓ_x = 2.8 m` in `h = 1.6 m` cells. The exact weight for any ℓ (the linear basis convolved with the domain, k = 1 of the
+   higher-order GIMP formula) is in "Higher-order GIMP" in `.claude/docs/planned-improvements.md`.
 
 **Why only in the plastic stage** (`dump/gimp/gimp_track.png`): in the elastic stage the ground compresses
 vertically, `U_zz = F_zz`, so a bottom-row particle and its domain shrink together and the domain stays tangent

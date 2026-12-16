@@ -375,8 +375,9 @@
 - **Implicit dynamic-relaxation MPM (Sutcliffe et al. 2026) — Algorithm 1 and plasticity
   done**, see `architecture.md`. Remaining, in order:
   1. Small cuts — addressed for DR by fixing low-solid-fraction nodes (see "Nodal solid fraction"
-     below). Original notes: the paper's aggregation (Alg. 2) is **not** planned — it only applies to
-     linear-element bases, not `bsmpm`. The intended route is to evolve a solid fraction and
+     below), and since `feat-dr-aggregation` also by the paper's aggregation (Alg. 2, `stab.aggregate`, linear-grid
+     bases only; see "Small cuts in DR: aggregation" below). Original notes, when aggregation was not planned: it
+     only applies to linear-element bases, not `bsmpm`. The intended route is to evolve a solid fraction and
      drop empty or near-empty nodes from the residual assembly, after
      `reference/library/articles/mpm/semi_implicit/xie-etal-2026-semi-implicit-double-point.pdf`. Symptom it should remove:
      occasional DR iteration spikes when the column's top surface crosses a cell edge, and
@@ -420,7 +421,7 @@
     hypothesis, not proven: surface particles get a spurious velocity gradient from the fixed nodes
     every step, which accumulates. The explicit runs were stable without it.
   - Follow-ups: an extrapolated (not zero) displacement at fixed nodes would remove the surface bias
-    but needs a reference; this stays open alongside the paper's aggregation, which is not planned.
+    but needs a reference; aggregation (`stab.aggregate`, below) is the published alternative for `gimpm`/`smpm`.
 - **Small cuts in DR: aggregation — implemented; at h = 0.25 m with plasticity both treatments fail once a basal shear band localizes (aggregation first), unless regularized (`stab.eta_vp`)**
   (`stab.aggregate`, branch `feat-dr-aggregation`; the user chose to add it beside `sfrac`; see `architecture.md`).
   Measured (`-t 1`, §4.3 block, 2² MPs/cell, `G = 10`; run-out = displacement of the right-most point's domain edge,
@@ -466,3 +467,22 @@
   NaN input, whose 3×3 symmetric `eigen` is ~4000× slower than a valid one. Its `elast` number is
   therefore meaningless since the 3D storage; benchmark each kernel on a valid, reset state (as
   the scratch `elastbench.jl` did: 56 → 74 µs), then regenerate the baseline deliberately.
+- **Higher-order GIMP — analysed, not started** (2026-12-16, a 1D study at the user's request, "how higher order
+  element could be used within the gimp framework"; figure `dump/higher_order_gimp/convergence.png`). GIMP's weight is
+  the grid basis convolved with the particle's characteristic function (Bardenhagen & Kober 2004; Steffen et al. 2008),
+  so taking a degree-k B-spline as the grid basis gives, per axis, `S = h/(2ℓ)[Φ_k((δ+ℓ)/h) − Φ_k((δ−ℓ)/h)]` and
+  `∂S = [M_k((δ+ℓ)/h) − M_k((δ−ℓ)/h)]/(2ℓ)` (`M_k` the B-spline, `Φ_k` its integral, `δ` the point–node distance).
+  Checked: k = 1 equals the current `S∂S` to 1e-14 where that holds; k = 2 with ℓ = h/2 is the cubic B-spline to
+  7e-15; partition of unity and linear reproduction to 1e-12 for any ℓ. The current piecewise `S∂S` is wrong beyond
+  ℓ = h/2 (partition-of-unity error 0.057 at ℓ = 0.7h), item 2 of
+  `.claude/bug/known/test-workflow-smpm-gimpm-grid-crossing-instabilities.md`, which k = 1 of this formula fixes. 1D
+  vibrating bar, 2 points per cell: quadratic GIMP with the stretch domain was the most accurate and robust variant
+  (error 9.1e-8 at 512 cells); constant stress per domain caps the order (as Gan et al. 2018, Tielen et al. 2017), so
+  the gain is robustness and error at a given cost, not order k+1. Quadratic Lagrange elements were rejected
+  (negative nodal masses, Andersen & Andersen 2010). Plan, in order: (1) the weight function with a `basis.degree`
+  (1, 2) as a `GimpBasis` type parameter, k = 1 first (round-off only while ℓ ≤ h/2); (2) the stencil: k = 2 reaches
+  1.5h + ℓ, so the 4-node stencil holds only for ℓ ≤ h/2 (cap ℓ, or a 5-node stencil centred on the point, `tplgy.jl`);
+  (3) boundaries: open-knot boundary splines integrated per knot span (Steffen et al. 2008, IJNME) or ghost nodes;
+  (4) F-bar projected onto degree k−1 (Telikicherla & Moutsanidis 2022; Ma et al. 2025), i.e. linear GIMP weights
+  inside a quadratic GIMP; (5) DR: the wider support adds small cuts, and aggregation (linear grid only) does not
+  apply, so `sfrac` or extended B-splines (Yamaguchi et al. 2021) there.

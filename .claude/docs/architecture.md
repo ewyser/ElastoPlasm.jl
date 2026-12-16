@@ -262,7 +262,7 @@ commit to be the *only* behavior change from this refactor; not a regression.
   `(mpts, mesh, ...)`.
 - `src/home/core/solver/dynamic_relaxation/` — implicit quasi-static path
   (`elastoquasistatic!`), the dynamic-relaxation (DR) MPM of Sutcliffe et al. (2026,
-  IJNME 127:e70384), Algorithm 1 without aggregation. Gravity is applied in `lstps`
+  IJNME 127:e70384), Algorithm 1 (with `stab.aggregate`, Algorithm 2, below). Gravity is applied in `lstps`
   uniform load steps (keyword, default 10, up to 9.81); each step is solved by `relax!`
   (`implicit.jl`) with nodal `Δu` as the primary variable, held in `mesh.s.v`. One DR
   iteration is `dr_kinematics` (ΔF, F, and `ϵᵢ ← ϵn` so no state carries between
