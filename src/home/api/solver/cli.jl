@@ -41,6 +41,7 @@ function get_option()
                 musl = ("Enable musl update",[true, false]),
                 sfrac = ("Select solid-fraction threshold for fixing nodes in dynamic relaxation (0 = off)",[0.003, 0.0]),
                 aggregate = ("Aggregate boundary nodes in dynamic relaxation (gimpm, smpm; replaces sfrac)",[false, true]),
+                eta_vp = ("Select the viscoplastic regularization viscosity η_vp [Pa·s] (0 = rate-independent)",[0.0, 5.0e3, 2.0e4]),
             ),
             grf   = (
                 status = ("Enable Gaussian Random Field ",[true, false]),

@@ -17,7 +17,8 @@ println(cfg.basis.which)  # prints the default basis type
 # Configuration Keys
 - `:dtype`    — Arithmetic precision (e.g., 64 for Float64)
 - `:basis`    — Shape function type/options, and the P2G/G2P transfer scheme and its blend knob, and GIMP's particle-domain update (`domain`)
-- `:stab`     — Numerical stabilization (F-bar locking correction, damping, MUSL reprojection)
+- `:stab`     — Numerical stabilization (F-bar locking correction, damping, MUSL reprojection, the small-cut treatments of
+  dynamic relaxation, viscoplastic regularization `eta_vp`)
 - `:bcs`      — Boundary condition settings
 - `:grf`     — Gaussian Random Field generator options
 - `:material` — Plastic constitutive model (`plastic`) and strain formulation/elastic
@@ -49,6 +50,7 @@ function get_default()
             musl = true,
             sfrac = 0.003,  # dynamic relaxation only: fix nodes whose relative solid fraction is below this (0 = off), see sfrac.jl
             aggregate = false,  # dynamic relaxation only: aggregate boundary nodes (gimpm, smpm; replaces sfrac), see aggregation.jl
+            eta_vp = 0.0,  # viscoplastic regularization viscosity η_vp [Pa·s], Perzyna (Popov et al. 2025): overstress η_vp·Δλ/Δt, Δt the time step or one load step (1 s); 0 = rate-independent
         ),
         bcs   = (;
             dirichlet = [

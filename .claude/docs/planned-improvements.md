@@ -421,7 +421,7 @@
     every step, which accumulates. The explicit runs were stable without it.
   - Follow-ups: an extrapolated (not zero) displacement at fixed nodes would remove the surface bias
     but needs a reference; this stays open alongside the paper's aggregation, which is not planned.
-- **Small cuts in DR: aggregation — implemented; at h = 0.25 m with plasticity both treatments fail once a basal shear band localizes, aggregation first**
+- **Small cuts in DR: aggregation — implemented; at h = 0.25 m with plasticity both treatments fail once a basal shear band localizes (aggregation first), unless regularized (`stab.eta_vp`)**
   (`stab.aggregate`, branch `feat-dr-aggregation`; the user chose to add it beside `sfrac`; see `architecture.md`).
   Measured (`-t 1`, §4.3 block, 2² MPs/cell, `G = 10`; run-out = displacement of the right-most point's domain edge,
   `max(x + ℓₓ) − 8 m`; figure `dump/aggregation/aggregation.png`):
@@ -437,11 +437,16 @@
     once their basal plastic strain passes ~1.5 the band's points tangle within a load step (perfect plasticity, no
     regularization in DR, a band one element thick). `sfrac` fails the same way at G = 10.5; aggregation, which does
     not hold the free surface back, gets there at G = 9.5 (its state at G matches `sfrac`'s at G + 0.5). See
-    `.claude/bug/known/dr-basal-shear-band-tangles-fine-block.md`, figure `dump/aggregation/cause.png`;
+    `.claude/bug/fixed/dr-basal-shear-band-tangles-fine-block.md`, figure `dump/aggregation/cause.png`. **Viscoplastic
+    regularization removes it** (`stab.eta_vp`, Popov et al. 2025): aggregation, 20 load steps, `Hv = 5 kPa`, run-out
+    at G = 10 of 5.57 / 5.70 / 5.73 m at h = 1 / 0.5 / 0.25 m (28,303 / 58,480 / 118,674 iterations) against
+    rate-independent 5.80 / 5.88 m / fails (31,175 / 65,830); `Hv = 20 kPa` at h = 0.25 m: 5.15 m. Figure
+    `dump/aggregation/viscoplastic.png`;
   - the §4.1 column (exact stress, gimpm, 10 load steps, h = 12.5 → 1.56 m): aggregation's stress error is 1.6 → 1.2×
     that of none/`sfrac` (6.8e-2 → 2.6e-3 against 4.2e-2 → 2.2e-3), at the same iteration counts; Coombs et al. (2025)
     also find "minor differences" on their column, and Sutcliffe et al. show the uniform-stress region at its top.
-  - Follow-ups: the basal band above (regularization in DR, `nonloc`, or load-step cutback); a threshold on which boundary elements to aggregate (Coombs et al. aggregate
+  - Follow-ups: choosing η_vp (its overstress biases the run-out, 0.23 m at h = 1 m for `Hv = 5 kPa`; a scaling with h
+    or the band's strain rate is open); viscoplastic regularization of DP's apex return; a threshold on which boundary elements to aggregate (Coombs et al. aggregate
     every boundary element, even full ones, parameter-free; Yamaguchi et al.'s occupation index 0.25–0.75 is the cited
     alternative), which would also remove the column's accuracy cost; ζ_M = 1 with aggregation (the paper: "generally
     still converges"); the explicit solver (Coombs et al. 2025 §3.1 give the explicit form, Eqs 15-19).

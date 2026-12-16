@@ -1,6 +1,7 @@
 # Dynamic relaxation fails on the §4.3 block at h = 0.25 m once a basal shear band localizes (aggregation first)
 
-**Status: open, cause found** (branch `feat-dr-aggregation`, 2026-12-16). Not an aggregation defect: the plastic
+**Status: fixed, by an option** (branch `feat-dr-aggregation`, 2026-12-16): viscoplastic regularization,
+`stab.eta_vp` (default 0, so the default still fails as below). Cause: Not an aggregation defect: the plastic
 collapse localizes into shear bands reaching the smooth base at x ≈ 4–7 m; once their mean plastic strain there passes
 ~1.5, the points in the band (GIMP domains flattened to ℓ_z ≈ 0.01 m) tangle within a load step and the solve fails,
 with `sfrac` as with aggregation. Aggregation gets there at a lower load (G = 9.5 instead of 10.5) because it does not
@@ -70,7 +71,26 @@ Both 20-step runs saved from step 12 on (`dump/aggregation/ls20_{agg,sfrac}_NN.j
   Hencky stress does not see the rotations, so damping finds no stiffness (α ≈ 0) and the iteration drifts.
 - The paper's figure (run-out 5.6–5.8 m at G = 10) is on h = 1 m, where neither treatment fails.
 
-## Remedies, not tried
+## Fix: viscoplastic regularization (2026-12-16)
+
+Asked for by the user ("try viscoplastic regularization"), after Popov et al. (2025, *GMD* 18:7035, Eqs 11-12: Perzyna,
+λ̇ = ⟨F⟩/η_vp, backward Euler) and the sibling codes (MechanicsSBP's `hencky_dp`, consistent viscoplasticity,
+`Δλ = f/(G + η_vp/Δt)`). `stab.eta_vp` adds the overstress `Hv·Δλ`, `Hv = η_vp/Δt`, to both return maps (`J2.jl`,
+`DP.jl`; Δt one load step in DR). The band now has a stiffness (`≈ Hv`), so the damping finds one and the drift stops.
+Default (0) bit-identical to before (explicit DP and VM slumps, DR VM block, `-t 1`).
+
+Aggregation, 20 load steps, G = 10 (`dump/aggregation/viscoplastic.png`):
+
+| h | rate-independent | `Hv = 5 kPa` |
+|---|---|---|
+| 1 m | 5.802 m, 31,175 it | 5.572 m, 28,303 it |
+| 0.5 m | 5.879 m, 65,830 it | 5.697 m, 58,480 it |
+| 0.25 m | fails after G = 9.5 | 5.728 m, 118,674 it, max \|ΔF − I\| ≤ 0.16 per step |
+
+`Hv = 20 kPa` at h = 0.25 m: 5.150 m, ~8k iterations per late step. Regularized, the run-out converges with h (5.57,
+5.70, 5.73 m); the overstress lowers it (0.23 m at h = 1 m), as Popov et al. note for the trade-off.
+
+## Remedies considered before
 
 - Regularize the band in dynamic relaxation (the explicit path's nonlocal ϵpII, `nonloc`), which bounds its width
   independently of h.

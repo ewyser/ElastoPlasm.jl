@@ -310,7 +310,7 @@ commit to be the *only* behavior change from this refactor; not a regression.
   weights up to 4 at a corner). `relax!` then iterates on the other nodes: residual `[E]ᵀ{R}` (Eq 10), mass
   `[E]ᵀ[M̃][E]` (Eq 42, block-diagonal, factorized per axis by sparse Cholesky), damping Eq 43, update Eqs 44-47; an
   aggregated node fixed along an axis has no row there. The path without aggregation is bit-identical to before (the
-  same arithmetic through `mass_solve`/`mass_norm`/`aggregate_residual`). Results, and a failure on the fine block shared with `sfrac` (a basal shear band): "Small cuts
+  same arithmetic through `mass_solve`/`mass_norm`/`aggregate_residual`). Results, and a failure on the fine block shared with `sfrac` (a basal shear band, removed by the viscoplastic regularization `stab.eta_vp`): "Small cuts
   in DR" in `planned-improvements.md`.
 
 ## Open/resolved issues

@@ -92,7 +92,8 @@ function elastoplast(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},dt
         map!(e -> SVector{2,T2}(e[1], e[1]), mpts.s.ϵpII, mpts.s.ϵpII)
     end
     # plastic return-mapping dispatcher
-    solver.cairn.update.retmap!(mpts; ndrange=mpts.nmp)
+    # (stab.eta_vp > 0) viscoplastic regularization, overstress η_vp·Δλ/Δt (Popov et al. 2025)
+    solver.cairn.update.retmap!(mpts, T2(solver.stab.eta_vp)/dt; ndrange=mpts.nmp)
     sync(bk)
     # update mp's coordinates
     solver.cairn.update.coords!(mpts, mesh; ndrange=mpts.nmp)

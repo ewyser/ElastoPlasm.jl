@@ -524,6 +524,9 @@ the aggregated nodes (on the block's right side and top, extended from interior 
 `[E]` extending a linear field exactly, `[E]ᵀ` its adjoint, the aggregated mass equal to the dense `EᵀM̃E`, a
 two-step run, and `bsmpm` refused (by the run and by `check_case`).
 
+`test_viscoplastic.jl` checks `stab.eta_vp`: the von Mises and Drucker–Prager returns keep the overstress `Hv·Δλ`
+(von Mises: its closed form, and the rate-independent limit), and a two-step dynamic relaxation of the block with it.
+
 `test_device.jl` runs the explicit workflows on a device: JLArrays (GPUArrays' reference array, on the CPU; a
 test-only dependency, `[extras]`, installed by `Pkg.test()`; the file is skipped without it), registered as a
 UnifiedBackend device, with host element access forbidden (`allowscalar(false)`). Five 2D configurations, 3D and
@@ -570,6 +573,13 @@ knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs
   dynamic relaxation only: `sfrac` (fix nodes below a relative solid fraction, default 0.003, `common/sfrac.jl`) and
   `aggregate` (default `false`; aggregate the body's boundary nodes, Sutcliffe et al. 2026 Algorithm 2,
   `dynamic_relaxation/aggregation.jl`, `gimpm`/`smpm` only; replaces `sfrac` when on).
+  `eta_vp` (default 0, rate-independent): the viscoplastic regularization viscosity η_vp [Pa·s] of the return maps,
+  Perzyna after Popov et al. (2025, Eqs 11-12) by backward Euler, MechanicsSBP's `hencky_dp` form: the returned
+  stress stays `Hv·Δλ` outside the yield surface, `Hv = η_vp/Δt` with Δt the explicit time step, or one load step
+  (1 s) in dynamic relaxation (so there `Hv = η_vp` in Pa); von Mises measures the yield function as `√(2J₂)`,
+  Drucker–Prager as `√J₂` (so the same η_vp is √2 apart); the apex return is not regularized. A numerical parameter,
+  not physics (Popov et al.: more of it converges faster but smears the band). It is what lets dynamic relaxation
+  finish the §4.3 block at h = 0.25 m (`.claude/bug/fixed/dr-basal-shear-band-tangles-fine-block.md`).
 - `bcs` — `dirichlet` boundary condition matrix, one `[lower upper]` row per dimension (a case's: its sides; given
   among a case constructor's solver options, it moves to the case)
 - `grf` — Gaussian random field for heterogeneous initial cohesion (`status` toggles it on;

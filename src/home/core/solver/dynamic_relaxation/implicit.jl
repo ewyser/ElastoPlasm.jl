@@ -85,7 +85,7 @@ function relax!(mpts::Point{T1,T2,D},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},g
         sync(bk)
         if plastic
             copyto!(mpts.s.ϵpII, ϵpIIₙ)
-            instr.cairn.update.retmap!(mpts; ndrange=mpts.nmp)
+            instr.cairn.update.retmap!(mpts, T2(instr.stab.eta_vp); ndrange=mpts.nmp)   # one load step is Δt = 1 s
             sync(bk)
         end
         instr.cairn.implicit.fint!(mpts, mesh, basis, g; ndrange=mpts.nmp)
