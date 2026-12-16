@@ -111,7 +111,7 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   (`Case(; …)` until `refactor-case-in-easydraw`; ElastoPlasm cannot add a keyword constructor to EasyDraw's type);
   `case_settings` writes ElastoPlasm's typed keywords as plain settings and checks the options and run settings:
   - `properties`: by zone name, `Dict("base" => (; phi=…, T=…))`, any `get_material()` key or `v`; the settings' `zones`;
-  - `material`: overrides of `get_material()` (E, nu, rho0, c0, cr, phi, Hp, n0, T, cp, k; SI, angles in radians), the
+  - `material`: overrides of `get_material()` (E, nu, rho0, c0, cr, phi, Hp, sigt, n0, T, cp, k; SI, angles in radians), the
     settings' `defaults`;
   - `bcs`: one `[lower upper]` row per axis, `:free`/`:roller`/`:fixed` (`bcs` passed among the solver options moves
     here), the settings' `sides` through `side_axes`: x `left`/`right`, z `bottom`/`top`, and with 3 rows y
@@ -524,8 +524,10 @@ the aggregated nodes (on the block's right side and top, extended from interior 
 `[E]` extending a linear field exactly, `[E]ᵀ` its adjoint, the aggregated mass equal to the dense `EᵀM̃E`, a
 two-step run, and `bsmpm` refused (by the run and by `check_case`).
 
-`test_viscoplastic.jl` checks `stab.eta_vp`: the von Mises and Drucker–Prager returns keep the overstress `Hv·Δλ`
-(von Mises: its closed form, and the rate-independent limit), and a two-step dynamic relaxation of the block with it.
+`test_viscoplastic.jl` checks `stab.eta_vp`: the von Mises, Drucker–Prager and capped Drucker–Prager returns keep the
+overstress `Hv·Δλ` (von Mises: its closed form, and the rate-independent limit; capped: on the cone and on the cap, on
+the surface when `Hv = 0`, and its constructor's refusal of a tensile strength), and a two-step dynamic relaxation of
+the block with it.
 
 `test_device.jl` runs the explicit workflows on a device: JLArrays (GPUArrays' reference array, on the CPU; a
 test-only dependency, `[extras]`, installed by `Pkg.test()`; the file is skipped without it), registered as a
@@ -590,10 +592,16 @@ knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs
 - `material` — `elastic` (`"hencky"`/`"improved_hencky"`/`"hypoelastic"` — picks both
   the strain kinematics and the elastic law, see `AbstractElasticLaw` in `lagrangian.jl`;
   `"hypoelastic"` is the small-strain Jaumann-rate path, the two Hencky laws are finite
-  strain) and `plastic` (`"DP"`/`"VM"` — the only two `setup_cmp` builds; any other value
+  strain) and `plastic` (`"DP"`/`"VM"`/`"DPC"` — the three `setup_cmp` builds; any other value
   is an `ArgumentError`; `get_constitutive_laws()` maps the names to the points' types; the `retmap` kernel
   dispatch lives on `Point`'s `CM` type parameter, not a runtime string — see "DP/J2
-  retmap kernel unification" in `planned-improvements.md`)
+  retmap kernel unification" in `planned-improvements.md`). `"DPC"` is the capped Drucker–Prager of Popov et al.
+  (2025, GMD 18:7035; copied from PFEMlasm, `retmap/CDP.jl`): a cone fitted to Mohr–Coulomb (`c cos φ`, `sin φ`, on
+  `√J₂`) joined smoothly to a circular tensile cap through `p = −sigt` (`sigt`, the material's tensile strength, default
+  0: no tension), no dilation, cohesion softened by `Hp` as DP's, returned by their local Newton iteration with line
+  search (§3.6), viscoplastic with `stab.eta_vp` (Eq A17's row `F − Hv·Δλ`). A cohesionless material (`cᵣ = 0`, the
+  `collapse`'s) cannot take it with `sigt = 0`: the cap would sit at the cone's apex, which `CappedDruckerPrager`
+  refuses. A return that does not converge in 50 iterations keeps its last iterate, unreported.
 - `nonloc` — non-local plastic strain regularization (`status`, `ls` length scale)
 - `plot` — `status`, `freq` (plot every N `Time` checkpoints), `dpi`, `what` (keys of the plottable
   quantities, `plottable()` in `quantities.jl`, e.g. `["p", "epII"]`)

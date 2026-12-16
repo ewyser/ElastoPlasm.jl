@@ -16,7 +16,8 @@ function get_catalog()
     m, r, w = get_material(), get_run(), get_workflows()
     zone = [catalog_field("c0"; label="c₀ [kPa]", scale=1e-3, default=m.c0),
             catalog_field("cr"; label="cᵣ [kPa]", scale=1e-3, default=m.cr),
-            catalog_field("phi"; label="φ [°]", scale=180/π, default=m.phi, show_if=Dict("material.plastic" => ["DP"])),
+            catalog_field("phi"; label="φ [°]", scale=180/π, default=m.phi, show_if=Dict("material.plastic" => ["DP", "DPC"])),
+            catalog_field("sigt"; label="σₜ [kPa]", scale=1e-3, default=m.sigt, show_if=Dict("material.plastic" => ["DPC"])),
             catalog_field("T"; label="T [K]", default=m.T), catalog_field("E"; label="E [MPa]", scale=1e-6, default=m.E),
             catalog_field("nu"; label="ν [–]", default=m.nu), catalog_field("rho0"; label="ρ₀ [kg/m³]", default=m.rho0)]
     options = Dict{String,Any}[]

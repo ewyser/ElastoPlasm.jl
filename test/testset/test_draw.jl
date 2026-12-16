@@ -25,8 +25,8 @@
         @test first(ED.sections(c)) == "basis" && ED.field(c.options, "grf.param.Nₕ").kind == :integer
         @test ED.field(c.options, "grf.param.Iₓ").kind == :numeric && ED.field(c.options, "basis.which").kind == :menu
         w = ED.field(c.options, "plot.what"); @test w.kind == :list && w.names[findfirst(==("epII"), w.values)] == "plastic strain"
-        @test [f.key for f ∈ c.zone] == ["c0", "cr", "phi", "T", "E", "nu", "rho0"] && all(f -> f.default == getfield(get_material(), Symbol(f.key)), c.zone)
-        @test ED.field(c.zone, "phi").show_if == Dict("material.plastic" => ["DP"]) && c.side == "roller"
+        @test [f.key for f ∈ c.zone] == ["c0", "cr", "phi", "sigt", "T", "E", "nu", "rho0"] && all(f -> f.default == getfield(get_material(), Symbol(f.key)), c.zone)
+        @test ED.field(c.zone, "phi").show_if == Dict("material.plastic" => ["DP", "DPC"]) && c.side == "roller"
         @test [f.key for f ∈ c.run] == ["workflow", "te", "tg", "tep", "lstps"] && ED.field(c.run, "workflow").values == collect(EP.get_workflows())
         back = ED.read_catalog(ED.write_catalog(joinpath(mktempdir(), "c.toml"), d))                # as TOML
         @test all(k -> ED.field_dict.(getfield(back, k)) == ED.field_dict.(getfield(c, k)), (:zone, :options, :run))

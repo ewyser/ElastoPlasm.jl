@@ -108,7 +108,7 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   (a future fluid phase needs its own, separately evolving mass). `mpts.s.cmp::Vector{CM}` is the per-particle
   constitutive-model bundle (moduli and plastic constants only; the elastic laws use `Kc`/`Gc`
   directly; `get_Del(cmp)` in `elasticity.jl` builds the Voigt stiffness when a matrix is needed) (see "Typed constitutive-model abstraction" in
-  `planned-improvements.md`). `CM` resolves to `DruckerPrager` or `VonMises` depending
+  `planned-improvements.md`). `CM` resolves to `DruckerPrager`, `VonMises` or `CappedDruckerPrager` depending
   on `material.plastic` (see "DP/J2 retmap kernel unification"). `ST` (`LogarithmicStrain`/
   `InfinitesimalStrain`) and `EL<:AbstractElasticLaw` (`HenckySolid`/`ImprovedHenckySolid`/
   `HypoelasticSolid`, the elastic-law tag `elast.jl` and `get_dt`'s `_Ktan` dispatch on) are both

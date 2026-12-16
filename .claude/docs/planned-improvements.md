@@ -451,6 +451,18 @@
     every boundary element, even full ones, parameter-free; Yamaguchi et al.'s occupation index 0.25–0.75 is the cited
     alternative), which would also remove the column's accuracy cost; ζ_M = 1 with aggregation (the paper: "generally
     still converges"); the explicit solver (Coombs et al. 2025 §3.1 give the explicit form, Eqs 15-19).
+- **Capped Drucker–Prager and viscoplasticity on the slump — done; non-local regularization to be dropped.**
+  `material.plastic = "DPC"` (Popov et al. 2025, copied from PFEMlasm with the viscous row, `retmap/CDP.jl`, see
+  `operations.md`). On the explicit slump (`slump`, capped DP with softening `Hp = −30 kPa`, `sigt = 0`, bsmpm, 10 s
+  elastic + 5 s plastic), peak plastic strain (mean of the top 1% of points) at 40×10 → 80×20:
+  local 1.49 → 2.16 (+45%), non-local `ls = 0.5 m` 1.48 → 2.11 (+43%; `ls` is below the point spacing, 0.8 / 0.4 m,
+  so it acts as local), non-local `ls = 2 m` 1.38 → 1.81 (+31%), η_vp = 1 kPa·s 1.45 → 1.97 (+36%), **η_vp = 10 kPa·s
+  1.13 → 1.18 (+4%)**. The cost of 10 kPa·s: the slide advances ~1 m less (crest 36.7 → 35.6 m). Figure
+  `dump/slump_vp/slump_epII.png`. The user's direction: drop `nonloc` and prefer viscoplasticity. Removing it touches the
+  `Solver` struct (a `.jld2` format change), the two non-local kernels and the element buckets they need
+  (`element_particles`), `e2e`'s range (`nonloc.ls`), `cli`, the catalog, the logs, `test_workflow`/`test_device`/
+  `validate_cuda.jl`; `ϵpII[2]` (the softening strain) would become `ϵpII[1]`. Open: η_vp's choice, an overstress
+  `η_vp·ε̇` whose length scale depends on the strain rate (only two meshes checked).
 - **`get_dt` against Nakamura et al. (2023) Eq 35.** Since the smallest-cell fix
   (`.claude/bug/fixed/get-dt-maximum-over-axes.md`) the step is `0.5·min_d h_d/(c_max + v_max,d)`. Eq 35
   uses the speed `‖v_p‖` (not the largest component per axis, which is smaller by up to √D) and

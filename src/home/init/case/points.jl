@@ -31,5 +31,5 @@ function case_points(case::Case, mesh::Mesh{T1,T2,D}) where {T1,T2,D}
             f[k][id] .= v
         end
     end
-    return PointData(xp, vp, l.ni, zone, f[:c0], f[:cr], f[:phi], f[:Hp], f[:E], f[:nu], f[:rho0], f[:n0], f[:T], f[:cp], f[:k])
+    return PointData(xp, vp, l.ni, zone, f[:c0], f[:cr], f[:phi], f[:Hp], f[:sigt], f[:E], f[:nu], f[:rho0], f[:n0], f[:T], f[:cp], f[:k])
 end

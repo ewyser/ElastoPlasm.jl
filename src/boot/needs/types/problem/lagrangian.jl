@@ -67,7 +67,7 @@ The solid phase of the material points: their mechanical state, one entry per po
 - `cmp::VCM`: the constitutive constants, a `CM` per point.
 
 `T1` and `T2` are the index and float types, `D` the dimension. The parameters code dispatches on:
-- `CM<:AbstractConstitutiveModel`: the constitutive model, `DruckerPrager` or `VonMises` (`material.plastic`);
+- `CM<:AbstractConstitutiveModel`: the constitutive model, `DruckerPrager`, `VonMises` or `CappedDruckerPrager` (`material.plastic`);
 - `ST<:AbstractStrain`: the strain storage, `LogarithmicStrain` for the Hencky laws, `InfinitesimalStrain` for the
   hypoelastic one (`material.elastic`);
 - `EL<:AbstractElasticLaw`: the elastic law (`material.elastic`); `get_constitutive_laws()` maps the option values
@@ -238,7 +238,7 @@ The constitutive laws a case can name, shaped like the option section `material`
 the types the points carry for it:
 - `elastic`: `hencky`, `improved_hencky`, `hypoelastic`, each `(; strain, law)`: its strain storage `ST` and elastic
   law `EL`;
-- `plastic`: `DP`, `VM`, each its constitutive model `CM`.
+- `plastic`: `DP`, `VM`, `DPC`, each its constitutive model `CM`.
 
 The one description of the laws: `build_solid_phase` and `setup_cmp` read it by name (`table_value`), `laws(mpts)` by
 type, and `get_option` lists its names, in this order.
@@ -247,8 +247,9 @@ function get_constitutive_laws()
     return (; elastic = (; hencky          = (; strain=LogarithmicStrain, law=HenckySolid),
                            improved_hencky = (; strain=LogarithmicStrain, law=ImprovedHenckySolid),
                            hypoelastic     = (; strain=InfinitesimalStrain, law=HypoelasticSolid)),
-              plastic = (; DP = DruckerPrager,
-                           VM = VonMises))
+              plastic = (; DP  = DruckerPrager,
+                           VM  = VonMises,
+                           DPC = CappedDruckerPrager))
 end
 
 """

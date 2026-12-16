@@ -23,6 +23,19 @@
         @test Δλ > 0
         @test EP.get_τII(EP.KirchhoffStress(p, dev)) ≈ ξ + η * p + Hv * Δλ  # on the cone plus the overstress (P = −p)
     end
+    @testset "capped Drucker–Prager" begin
+        c   = slump([64.1584, 16.0396], [8, 2]; plot=(; status=false), material=(; plastic="DPC"))   # cohesive: c₀ 20, cᵣ 4 kPa
+        cmp = Problem(c, Solver(c)).mpts.s.cmp[1]
+        @test cmp isa CappedDruckerPrager && cmp.pT == 0.0
+        g   = EP.cap_geometry(cmp.ϕ₀, cmp.ψ₀, cmp.c₀, cmp.pT)
+        for (τ, p) ∈ ((6.0e4, 2.0e4), (8.0e3, -3.0e3))                       # beyond the cone, beyond the cap
+            r0, r = EP.capped_return(τ, p, cmp.Gc, cmp.Kc, 0.0, g), EP.capped_return(τ, p, cmp.Gc, cmp.Kc, Hv, g)
+            @test 0 < r.it ≤ 50 && 0 < r0.it ≤ 50
+            @test abs(first(EP.cap_yield(g, r0.τII, r0.p))) < 1e-6           # rate-independent: on the surface
+            @test first(EP.cap_yield(g, r.τII, r.p)) ≈ Hv * r.Δλ             # the overstress
+        end
+        @test_throws ArgumentError CappedDruckerPrager{Float64,2}(1.0, 1.0, 0.0, 1.0e4, 1.0e4, 0.5, 0.0, 1.0)
+    end
     @testset "dynamic relaxation" begin
         c   = block([16, 9]; plot=(; status=false), stab=(; aggregate=true, eta_vp=Hv))
         p   = Problem(c, Solver(c))

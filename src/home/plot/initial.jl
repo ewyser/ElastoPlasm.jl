@@ -12,11 +12,11 @@ function plot_initial_fields(problem::Problem, folder)
     dims  = solver.plot.dpi.*(problem.mesh.prprt.L[1]./problem.mesh.prprt.L)
     ms    = dims[1]/(problem.mesh.prprt.nel[1]*2)
 
-    # phi0 (friction angle) only exists on DruckerPrager's constitutive constants —
+    # phi0 (friction angle) only exists on the Drucker–Prager models' constitutive constants —
     # VonMises (material.plastic=="VM") has no friction angle at all (J2 yield has
     # no pressure dependence, see VonMises's docstring), so plotting it there would
     # either crash (no .ϕ₀ field) or fake a value that doesn't mean anything.
-    what  = laws(problem.mpts).plastic == "DP" ? ["c0", "phi0"] : ["c0"]
+    what  = hasfield(eltype(problem.mpts.s.cmp), :ϕ₀) ? ["c0", "phi0"] : ["c0"]
     opts = (;
         dims    = solver.plot.dpi.*(problem.mesh.prprt.L./problem.mesh.prprt.L[1]),
         what    = what,
