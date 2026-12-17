@@ -3,9 +3,10 @@
     # backward Euler): the returned stress stays Hv·Δλ outside the yield surface, Hv = η_vp/Δt
     EP = ElastoPlasm
     Hv = 5.0e3
+    first_problem(c) = (D = discretize(c); S = sequence(c); EP.period_problem(D, S, 1, EP.period_kind(S.periods[1])))
     @testset "von Mises" begin
         c   = block([16, 9]; plot=(; status=false))
-        cmp = Problem(c, Solver(c)).mpts.s.cmp[1]
+        cmp = discretize(c).mpts.s.cmp[1]
         τ   = EP.KirchhoffStress(-1.0e4, EP.SVector(4.0e4, -1.0e4, -3.0e4, 0.0, 0.0, 2.0e4))   # beyond κ = c₀
         n0  = EP._yield_normal(τ.dev)[1]
         Δλ, dev = EP._vonmises_return_map(τ, EP.MVector(0.0, 0.0), cmp, Hv, 1e-9, 20)
@@ -16,7 +17,7 @@
     end
     @testset "Drucker–Prager" begin
         c   = collapse([16, 8]; plot=(; status=false))
-        cmp = Problem(c, Solver(c)).mpts.s.cmp[1]
+        cmp = discretize(c).mpts.s.cmp[1]
         τ   = EP.KirchhoffStress(1.0e4, EP.SVector(4.0e4, -1.0e4, -3.0e4, 0.0, 0.0, 2.0e4))
         η, ηB, ξ = EP.materialParam(cmp.ϕ₀, 0.0, cmp.c₀, 2)
         Δλ, p, dev = EP._druckerprager_return_map(τ, EP.MVector(0.0, 0.0), cmp, Hv)
@@ -25,7 +26,7 @@
     end
     @testset "capped Drucker–Prager" begin
         c   = slump([8, 2]; plot=(; status=false), material=(; plastic="DPC"))   # cohesive: c₀ 20, cᵣ 4 kPa
-        cmp = Problem(c, Solver(c)).mpts.s.cmp[1]
+        cmp = discretize(c).mpts.s.cmp[1]
         @test cmp isa CappedDruckerPrager && cmp.pT == 0.0
         g   = EP.cap_geometry(cmp.ϕ₀, cmp.ψ₀, cmp.c₀, cmp.pT)
         for (τ, p) ∈ ((6.0e4, 2.0e4), (8.0e3, -3.0e3))                       # beyond the cone, beyond the cap
@@ -38,8 +39,8 @@
     end
     @testset "dynamic relaxation" begin
         c   = block([16, 9]; plot=(; status=false), stab=(; aggregate=true, eta_vp=Hv))
-        p   = Problem(c, Solver(c))
-        its = elastoquasistatic!(p; lstps=2, G=10.0, plastic=true)
+        p   = first_problem(c)                                               # the block's equilibrium
+        its = EP.elastoquasistatic!(p.mpts, p.mesh, p.basis, p.time, p.solver; lstps=2, G=10.0, plastic=true)
         @test all(0 .< its .< 10_000) && all(e -> all(isfinite, e), p.mpts.x)
     end
 end

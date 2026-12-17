@@ -62,8 +62,8 @@ host) as `solver.backend.exec`, activated (`activate!`); `exec_backend(solver)` 
 ## Core method, at a glance
 
 - A problem starts from a `Case`, EasyDraw's: a `Layout` (the geometry: domain, grid, named zones) and its `Settings`
-  (the values: zones' constants by name, material defaults, sides, solver options, run settings), plain data drawn or
-  written, checked against each other; ElastoPlasm reads them (`case_physics(case)`, `Solver(case)`) and writes them in
+  (the values: zones' constants by name, material defaults, sides, options, periods), plain data drawn or
+  written, checked against each other; ElastoPlasm reads them (`case_physics(case)`, `discretize(case)`, `sequence(case)`) and writes them in
   its own terms (`Case(layout, case_settings(; …))`); set up by `setup` and stored as one
   TOML (`save_case`/`load_case`; geometry and settings may be separate files); every example is a case file
   (`cases/<name>/<name>_case.toml`, loaded by `slump(nel)`, …), and the drawing window (EasyDraw's) edits both. See "Describing a case" in
@@ -71,11 +71,13 @@ host) as `solver.backend.exec`, activated (`activate!`); `exec_backend(solver)` 
 - Construction order is always **mesh → material points → basis** (basis depends on
   both). Function argument order is always **`(mpts, mesh, basis, ...)`**.
 - Three core types: `Mesh` (Eulerian grid), `Point` (Lagrangian material points),
-  `Basis` (owns all connectivity + shape-function kind + transfer-scheme dispatch). What is solved, a `Case`
-  (geometry with its physics), and how, a `Solver` (`Solver(case; overrides…)` from a case's settings, or
-  `Solver(; dim, …)`: numerics, run settings, kernels; it keeps nothing of a case), meet in
-  `Problem(case, solver)` (the three, with `Time` and the solver); a `Simulation` is a problem ready to run in a
-  folder (the case's), run by `execute!`. One solver solves several cases of its dimension.
+  `Basis` (owns all connectivity + shape-function kind + transfer-scheme dispatch). A `Case` (geometry with its
+  physics and periods) is made discrete, `discretize(case) → Discretum` (the three, the time reached, the periods
+  done), and its periods are read as a `Sequence` (`sequence(case)`: the periods, each equilibrium's load steps, the
+  numerical options); `solve!(D, S)` runs the periods, compiling a `Solver` per period (an equilibrium by dynamic
+  relaxation, a dynamic period by the explicit cycle). A `Run` (discretum, sequence, folder) is what `setup(case)`
+  saves and `solve!(file)` runs or resumes (Phase 4 of `feat-continuum`; it replaced `Problem(case, solver)`,
+  `Simulation`, `execute!` and the workflow functions).
   The type diagram, field-by-field detail, transfer-scheme dispatch, and the explicit vs.
   dynamic_relaxation solver split: `.claude/docs/architecture.md`.
 - Config/behavior knobs (`basis.which`, `material.elastic`, `material.plastic`, `stab.locking`,
@@ -83,10 +85,10 @@ host) as `solver.backend.exec`, activated (`activate!`); `exec_backend(solver)` 
   merged per field (`merge_config`); the physics sections (`material`, `grf`, `bcs`) are a case's, the rest the
   solver's. Full reference and the standard end-to-end run:
   `.claude/docs/operations.md`.
-- Persistence layout (one `"simulation"` key, the whole `Simulation`, in JLD2):
+- Persistence layout (one `"run"` key, the whole `Run`, in JLD2):
   `.claude/docs/persistence.md`.
 - GPUs: the explicit path runs on a device (`backend = (; select = "device")`, a GPU UnifiedBackend registered): the
-  containers' array types are type parameters, the kernels are built on the solver's backend, the workflows move
+  containers' array types are type parameters, the kernels are built on the solver's backend, the explicit periods move
   the problem to the device and back (`core/device.jl`). Tested on JLArrays (`test_device.jl`), validated on an
   NVIDIA machine by `test/cuda/validate_cuda.jl`; dynamic relaxation and thermal still host only. See "Running on a
   GPU" in `.claude/docs/operations.md`.

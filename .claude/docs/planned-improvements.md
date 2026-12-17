@@ -505,9 +505,13 @@
   setup bit-identical; `case_physics`, `Problem` and the run settings are unchanged until steps 3–4. Step 3 is done: `discretize(C; …) → Discretum` (the continuum made discrete, no solver), through which
   `Problem(case, solver)` is built, every setup bit-identical; the random field now centres on each zone's `c0`. Step 4 is split: 4a (done) a case's run settings are its periods (`run_periods`/`period_run`, the window's
   Workflow page), the run unchanged; 4b (done) `solve!(discretize(case), sequence(case))` runs the periods, every example bit-identical to
-  `execute!` at `-t 1` (an equilibrium takes no time: `D.t` stays); 4c the saved run, `setup`/`solve!(file)`; 4d the
-  old API removed. Left: (4) ElastoPlasm on the full API (`discretize`, `sequence`, `solve!`; a period static → dynamic
-  relaxation, dynamic → explicit), its examples in the shared keys, with the shared meanings decided on 2026-11-14 (von
+  `execute!` at `-t 1` (an equilibrium takes no time: `D.t` stays); 4c–4d (done) the saved run (`Run`,
+  `setup(case)`, `solve!(file)`) replaced `Problem(case, solver)`, `Simulation`, `execute!` and the workflow functions,
+  every example's end state bit-identical to 4b at `-t 1`. Left: step 5, the shared meanings decided on 2026-11-14 (von
   Mises `c0` as √J₂, so κ = √2·c0; 2D Drucker–Prager by Popov et al. Eq 13, which changes results; `rho_s` and `n0`
-  instead of `rho0`); planned with a before/after class diagram first. Not in the description yet: displacements and loads
+  instead of `rho0`); step 6, the slump as an equilibrium then a dynamic period (route 1); step 7, the docs. Lost or
+  not expressible since 4d, to restore: the paper's `G = 10` for the §4.3 block (ElastoPlasm does not read
+  `evolution.G`, fixed at 9.81); a heat-only period in a case file (the catalog has no `evolves` key, so the `thermal`
+  example runs mechanics with its temperature; `sequence(periods)` in code takes one); a solver's `solution` set in a
+  case is ignored (each period sets it). Not in the description yet: displacements and loads
   along y in 3D.

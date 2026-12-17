@@ -10,8 +10,8 @@ convergence test of `test/testset/test_column.jl` against the geostatic stress. 
 options. Not the granular `collapse`.
 
 ```julia
-jld2 = setup(column([1, 20], 0.0, 1.0e4, 80.0, 50.0))
-execute!(jld2; workflows=[elastodynamic!])
+file = setup(column([1, 20], 0.0, 1.0e4, 80.0, 50.0))         # one elastic dynamic period
+solve!(file)
 ```
 """
 function column(nel, ν, E, ρ0, l0; folder::String="column", kwargs...)

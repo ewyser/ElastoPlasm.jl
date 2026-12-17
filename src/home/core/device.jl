@@ -2,8 +2,8 @@
     to_device(x, solver) -> x on the solver's device
 
 `x` (a `Point`, `Mesh`, `Basis`, or a tuple of them) with its arrays on the solver's backend (`exec_backend`): the
-same object, no copy, on the host (`CPU()`), otherwise `adapt(backend, x)`. The explicit workflows step on what it
-returns; the host problem stays the one a `Simulation` holds, saves and plots (`to_host!`).
+same object, no copy, on the host (`CPU()`), otherwise `adapt(backend, x)`. The explicit cycle (`explicit!`) steps on
+what it returns; the host discretum stays the one a `Run` holds, saves and plots (`to_host!`).
 """
 function to_device(x, solver::Solver)
     backend = exec_backend(solver)

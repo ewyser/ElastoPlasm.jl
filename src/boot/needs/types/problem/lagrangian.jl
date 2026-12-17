@@ -197,7 +197,7 @@ per point, `p ∈ 1:nmp`. Positions are a vector of `SVector`s: index `x[p]`, ne
 The type parameters come from the arguments, `CM`, `ST`, `EL` and `L` from the solid phase. `setup_mpts` builds the
 points of a case (`case_points`).
 
-See also: `PointSolidPhase`, `Problem`, `laws`.
+See also: `PointSolidPhase`, `Discretum`, `laws`.
 """
 struct Point{T1,T2,D,CM<:AbstractConstitutiveModel,ST<:AbstractStrain,EL<:AbstractElasticLaw,L,V,VV,S,F,TH}
     # general information

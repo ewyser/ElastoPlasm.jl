@@ -44,8 +44,8 @@
                       properties=Dict("rock" => (; E=5e7, v=[0.0, -1.0])),
                       material=(; c0=1.0e4), solver=(; basis=(; which="gimpm"), plot=(; what=["p", "epII"])), run=(; folder="x/y", te=1.0))
         e = editor(case); back = Case(ED.current_layout(e), ED.current_settings(e))         # opened, nothing edited
-        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, case_physics(back).material, Solver(back).run, case_physics(back).properties) ==
-              (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, case_physics(case).material, Solver(case).run, case_physics(case).properties)   # y sides carried
+        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, case_physics(back).material, EP.period_run(back), case_physics(back).properties) ==
+              (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, case_physics(case).material, EP.period_run(case), case_physics(case).properties)   # y sides carried
         @test opts(back) == opts(case)                                                      # (a Dict's order aside)
         @test [z.name for z ∈ back.layout.zones] == [z.name for z ∈ case.layout.zones]
         @test points(back) == points(case)                                                  # a block comes back as its rectangle
@@ -71,8 +71,8 @@
         s = ED.load_settings(f)
         @test s.zones["soil"][shared(:phi)] == 0.5 && s.defaults[shared(:c0)] == 1.0e4 && s.sides["bottom"] == "fixed"   # SI, shared keys
         back = load_case(f)                                                                # and back, as a case
-        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, case_physics(back).material, Solver(back).run, case_physics(back).properties) ==
-              (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, case_physics(case).material, Solver(case).run, case_physics(case).properties)
+        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, case_physics(back).material, EP.period_run(back), case_physics(back).properties) ==
+              (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, case_physics(case).material, EP.period_run(case), case_physics(case).properties)
         @test opts(back) == opts(case)
         @test_logs ED.load_layout(save_case(joinpath(d, "x_case.toml"), case))              # a case file is a layout file
         e = ED.Editor(Case(ED.Layout(; L=[10, 5], nel=[10, 5])); pages=PAGES, catalog=get_catalog())   # drawn with EasyDraw alone, ElastoPlasm's catalog
@@ -80,10 +80,10 @@
         ED.set_prop!(e.values, ED.zone_id(e.geometry), shared(:phi), "30"); ED.set_bc!(e.values, "bottom", "fixed"); ED.set_option!(e.values, "basis.which", 2)
         @test ED.create!(e, joinpath(d, "drawn"))                                           # EasyDraw's Create…: its case file
         c = load_case(joinpath(d, "drawn", "drawn_case.toml"))                              # a case
-        @test case_physics(c).properties["zone 1"].phi ≈ 30π/180 && case_physics(c).bcs[2, 1] == :fixed && Solver(c).basis.which == "gimpm"
+        @test case_physics(c).properties["zone 1"].phi ≈ 30π/180 && case_physics(c).bcs[2, 1] == :fixed && sequence(c).options.basis.which == "gimpm"
         @test EP.case_folder(c) == joinpath(d, "drawn")                                     # no run folder: the file's
         @test isempty(check_case(c).errors)
-        @test Problem(c, Solver(c)).mpts.nmp == 80                                                     # 10 × 2 elements, 2 × 2 points each
+        @test discretize(c).mpts.nmp == 80                                                     # 10 × 2 elements, 2 × 2 points each
         @test zone_at(case, (10.0, 1.0)) == 2 && zone_at(case, (10.0, 3.0, 1.0)) == 2 && zone_at(case, (10.0, 8.0)) == 0   # (x, y, z) too
         xs, zs = 0.5:1.0:19.5, 0.5:1.0:9.5
         @test zone_index(case, xs, zs)[:, 1] == fill(2, 20) && zone_index(case, xs, zs)[:, 10] == fill(0, 20)
@@ -132,10 +132,11 @@
         folder = joinpath(mktempdir(), "layers")
         @test ED.create!(e, folder * "/") && e.finished && isfile(joinpath(folder, "layers_case.toml"))   # made, the case in it
         c = e.result
-        sc = Solver(c)
-        @test EP.case_folder(c) == folder && c.layout.L == [13.0, 4.0, 7.0] && sc.run.lstps == 20 && sc.basis.which == "gimpm"   # its runs go there
+        sc = sequence(c)
+        @test EP.case_folder(c) == folder && c.layout.L == [13.0, 4.0, 7.0] && sc.load_steps == [20] && sc.options.basis.which == "gimpm"   # its runs go there
         @test case_physics(c).bcs == [:roller :roller; :roller :roller; :fixed :fixed] && case_physics(c).properties["zone 1"].E == 5e7
-        @test Solver(load_case(joinpath(folder, "layers_case.toml"))).run == sc.run          # the file is the case
+        sf = sequence(load_case(joinpath(folder, "layers_case.toml")))                    # the file is the case
+        @test (string(sf.periods), sf.load_steps, sf.options) == (string(sc.periods), sc.load_steps, sc.options)
         e2 = editor(mkcase(; L=[1, 1], nel=[2, 2]))
         ED.load!(e2, joinpath(folder, "layers_case.toml"))                                  # Start from a (case) file
         @test length(e2.geometry.regions) == 1 && e2.geometry.width == 4.0 && e2.values.sequence[1]["sequence"]["load_steps"] == 20 && e2.geometry.folder == folder

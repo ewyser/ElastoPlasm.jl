@@ -105,8 +105,8 @@ function shared_values(values)
     isempty(unknown) || throw(ArgumentError("unknown material constants $(unknown); known: $(keys(table))"))
     return Dict{String,Any}(getfield(table, Symbol(k)) => v for (k, v) ∈ pairs(values))
 end
-# the default run settings of a case: output folder under dump/, times [s] for `setup_time` (elastic stage, gravity
-# ramp, plastic stage), workflow (`get_workflows()`), load steps of the quasi-static workflows
+# the default run settings of a case: output folder under dump/, and the periods' vocabulary in code (`run_periods`):
+# times [s] (elastic stage, gravity ramp, plastic stage), workflow (`get_workflows()`), load steps of an equilibrium
 function get_run()
     return (; folder="problem", te=10.0, tg=10.0, tep=5.0, workflow="elastodynamic! + elastoplastic!", lstps=10)
 end
@@ -167,8 +167,8 @@ end
 """
     case_physics(case) -> NamedTuple
 
-What ElastoPlasm reads from a case's settings as its physics, checked: what `Problem(case, solver)` builds the points
-and the mesh from. A case (EasyDraw's `Case`: a layout with its settings) gives its values no meaning; this does.
+What ElastoPlasm reads from a case's settings as its physics, checked: what `discretize(case)` builds the points and
+the mesh from. A case (EasyDraw's `Case`: a layout with its settings) gives its values no meaning; this does.
 
 # Fields
 - `material::NamedTuple`: the material constants: `get_material()`, with the settings' `defaults`.
@@ -189,12 +189,12 @@ this reads them under ElastoPlasm's names.
 # Throws
 - `ArgumentError`: when a zone sets something other than a material constant or a velocity `v` (by their shared
   keys; an older key is named with the one to write), a default is not a material constant, a side's kind is not one of `get_boundary_kinds()`, or an option or a run setting is unknown or
-  invalid (all are checked, the numerical ones too, which `Solver(case)` reads).
+  invalid (all are checked, the numerical ones too, which `sequence(case)` reads).
 """
 function case_physics(case::Case)
     l, s = case.layout, case.settings
     options = case_options(s.options)                        # every option, checked
-    case_run(case)                                           # every run setting and period, checked
+    case_run(case)                                           # its run settings, checked
     d = get_default()
     laws = haskey(options, :material) ? merge_config(d.material, options.material; path="material.") : d.material
     grf  = haskey(options, :grf) ? merge_config(d.grf, options.grf; path="grf.") : d.grf
@@ -246,7 +246,7 @@ function case_bcs(sides, D)
     end
     return bcs
 end
-# the option sections that are physics, read by the case; the others are numerics, read by `Solver(case)`
+# the option sections that are physics, read by the case; the others are numerics, read by `sequence(case)`
 function get_physics_sections()
     return (:material, :grf)
 end
@@ -261,15 +261,16 @@ function case_options(options)
     return s
 end
 
-# the run settings of a case: its folder (the settings' `run`; when they set none, the layout's own, a file's) and what
-# its periods amount to (`period_run`); a time, workflow or load steps among its run settings is refused, a period's
+# the run settings of a case: its folder (the settings' `run`; when they set none, the layout's own, a file's), the
+# others `get_run()`'s (its periods are read by `sequence`); a time, workflow or load steps among its run settings is
+# refused
 function case_run(case::Case)
     run = Dict{String,Any}(case.settings.run)
     old = [k for k ∈ ("te", "tg", "tep", "workflow", "lstps", "thermal") if haskey(run, k)]
     isempty(old) || throw(ArgumentError("run settings $(old): ElastoPlasm's older ones; a case's times, workflow and load " *
                                         "steps are its periods ([[evolution.period]], `run_periods`; fields.T for thermal)"))
     haskey(run, "folder") || isempty(case.layout.folder) || (run["folder"] = case.layout.folder)
-    return case_run(merge(run, config_dict(period_run(case))))
+    return case_run(run)
 end
 # where a case's simulation is written: its run folder, else its layout's file's folder, else `get_run().folder`
 function case_folder(case::Case)
@@ -356,7 +357,8 @@ function case_run(run)
     (r.te ≥ 0 && r.tg ≥ 0 && r.tep ≥ 0 && r.lstps ≥ 1) || throw(ArgumentError("run times must be ≥ 0 and lstps ≥ 1"))
     return r
 end
-# the workflows a case may run (`case_workflows`); the quasi-static ones need `solution = "implicit"`
+# the run settings' workflow names, the forms of periods `run_periods` writes: a dynamic elastic period then a plastic
+# one, either alone, an equilibrium (elastic or plastic)
 function get_workflows()
     return ("elastodynamic! + elastoplastic!", "elastodynamic!", "elastoplastic!", "elastoquasistatic!",
             "elastoquasistatic! (plastic)")

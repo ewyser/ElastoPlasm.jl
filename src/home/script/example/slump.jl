@@ -13,8 +13,8 @@ from 40×10 to 80×20 elements, where rate-independent plasticity grows by 45%; 
 rate-independent. `setup(slump(…))` builds it and returns the `.jld2` path.
 
 ```julia
-jld2 = setup(slump(; cli()...))
-execute!(jld2)
+file = setup(slump(; cli()...))
+solve!(file)
 ```
 """
 function slump(nel=nothing; kwargs...)

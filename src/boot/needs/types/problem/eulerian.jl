@@ -149,7 +149,7 @@ arrays' (of `SVector{D,T2}`, of `T2`; host or device).
 
 `setup_mesh` builds the grid of a case's domain.
 
-See also: `Point`, `Basis`, `Problem`.
+See also: `Point`, `Basis`, `Discretum`.
 """
 struct Mesh{T1,T2,D,P,VV,V,S,TH}
     prprt ::P

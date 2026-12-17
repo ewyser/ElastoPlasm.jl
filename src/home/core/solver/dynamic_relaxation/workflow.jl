@@ -1,5 +1,3 @@
-export elastoquasistatic!
-
 """
     elastoquasistatic!(mpts, mesh, basis, time, solver; lstps=10, tol=1e-9, plastic=false, G=9.81)
 
@@ -7,9 +5,8 @@ Quasi-static self-weight loading by implicit dynamic relaxation (Sutcliffe et al
 Algorithm 1): gravity is applied in `lstps` uniform load steps, `g = (k/lstps)·G` at step
 `k`, each solved to `‖R‖/‖fᵉˣᵗ‖ < tol` by `relax!`. Returns the DR iteration count of each
 load step. `plastic=true` adds the `material.plastic` return mapping inside every DR
-iteration (viscoplastic with `stab.eta_vp`). Finite strain only. To change `lstps` or
-`tol` from `execute!`, pass a closure, e.g.
-`workflows = [(a...) -> elastoquasistatic!(a...; lstps=40)]`.
+iteration (viscoplastic with `stab.eta_vp`). Finite strain only. What `solve!` runs for an
+equilibrium (its load steps `sequence.load_steps`, plastic per the period).
 """
 function elastoquasistatic!(mpts::Point{T1,T2,D,CM,ST},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},time::Time{T1,T2},instr::S; lstps::Int=10, tol::Real=1e-9, plastic::Bool=false, G::Real=9.81) where {T1,T2,D,CM,ST,S<:Solver{T1,T2,D}}
     bk = exec_backend(instr)
@@ -32,6 +29,3 @@ function elastoquasistatic!(mpts::Point{T1,T2,D,CM,ST},mesh::Mesh{T1,T2,D},basis
     finish!(prog)
     return its
 end
-
-# the workflow on a whole problem (`execute!(sim)`)
-elastoquasistatic!(p::Problem; kwargs...) = elastoquasistatic!(p.mpts, p.mesh, p.basis, p.time, p.solver; kwargs...)

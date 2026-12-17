@@ -36,7 +36,7 @@ for f ∈ [
     "problem/discretum.jl",        # needs Point, Mesh, Basis
     "problem/sequence.jl",         # needs EasyDraw's Period
     "problem/problem.jl",          # needs Point, Mesh, Basis, Time, Case
-    "problem/simulation.jl",       # needs Problem
+    "problem/run.jl",              # needs Discretum, Sequence
 ]
     include(joinpath(SRC,"boot/needs/types",f))
 end

@@ -1,4 +1,4 @@
-export sequence, solve!
+export sequence, solve!, setup
 
 """
     sequence(case; overrides…) -> Sequence
@@ -73,17 +73,18 @@ end
 Solve a discretum's remaining periods (after `D.period`) in order, each with a solver compiled for the discretum's
 types (`build_solver`): an equilibrium by dynamic relaxation in its load steps (no time passes), a dynamic period by
 the explicit cycle over its duration (`D.t` running on), the temperature alone by the explicit heat cycle. After each,
-`D.period` counts it. With `S.options.output.status` and an `output` file, the run is recorded as an HDF5 time series
-(started afresh, or continued with `append`); with `folder`, a plot of each period's end is saved there when
-`plot.status`.
+`D.period` counts it; `upto` stops after that period. With `S.options.output.status` and an `output` file, the run is
+recorded as an HDF5 time series (started afresh, or continued with `append`; `case_text`, the case's TOML, among its
+attributes); with `folder`, a plot of each period's end is saved there when `plot.status`.
 
 # Throws
 - `ArgumentError`: a sequence in another precision than the discretum's.
 """
-function solve!(D::Discretum{T1,T2,Dim}, S::Sequence; folder=nothing, output=nothing, append::Bool=false) where {T1,T2,Dim}
+function solve!(D::Discretum{T1,T2,Dim}, S::Sequence; folder=nothing, output=nothing, append::Bool=false,
+                upto::Integer=length(S.periods), case_text=nothing) where {T1,T2,Dim}
     Tuple(S.options.dtype.T0) == (T1, T2) ||
         throw(ArgumentError("a sequence in $(S.options.dtype.T0) for a discretum in $((T1, T2)): discretize with its options"))
-    todo = D.period+1:length(S.periods)
+    todo = D.period+1:min(upto, length(S.periods))
     isempty(todo) && return D
     rec  = nothing
     try
@@ -91,15 +92,15 @@ function solve!(D::Discretum{T1,T2,Dim}, S::Sequence; folder=nothing, output=not
             p, kind = S.periods[k], period_kind(S.periods[k])
             problem = period_problem(D, S, k, kind)
             if k == first(todo) && S.options.output.status && !isnothing(output)
-                rec = open_output(output, problem; append)
+                rec = open_output(output, problem; append, case_text)
             end
-            name = "period $k ($kind)"
+            name = "period $k ($kind, $(p.plastic ? "plastic" : "elastic"))"
             task_local_storage(:output_recorder, rec) do
                 task_local_storage(:output_workflow, name)
                 @info workflow_log(problem; msg=name)
                 run_period!(problem, p, kind, S.load_steps[k])
                 record!(problem.mpts, problem.mesh, problem.time, problem.solver)   # the state the period ends on
-                isnothing(folder) || save_workflow_plot(problem, name, folder)
+                isnothing(folder) || save_period_plot(problem, k, folder)
             end
             kind == :static || (D.t += p.duration)
             D.period = k
@@ -116,11 +117,11 @@ function period_problem(D::Discretum{T1,T2,Dim}, S::Sequence, k, kind) where {T1
     p     = S.periods[k]
     ramp  = p.loading isa EasyDraw.Ramp ? min(p.loading.duration, something(p.duration, 0.0)) : 0.0
     if kind == :static
-        time = Time{T1,T2}(T2[0.0, S.load_steps[k]], T2(0.0), T2(0.0), T2(0.0))
+        time = Time{T1,T2}(T2[0.0, S.load_steps[k]], T2(0.0))
         run  = (; te=0.0, tg=0.0, tep=0.0, workflow=p.plastic ? "elastoquasistatic! (plastic)" : "elastoquasistatic!",
                   lstps=S.load_steps[k])
     else
-        time = Time{T1,T2}(T2.([D.t, D.t + p.duration]), T2(D.t + p.duration), T2(ramp), T2(0.0))
+        time = Time{T1,T2}(T2.([D.t, D.t + p.duration]), T2(ramp))
         run  = (; te=p.duration, tg=ramp, tep=0.0, workflow=p.plastic ? "elastoplastic!" : "elastodynamic!",
                   lstps=S.load_steps[k])
     end
@@ -137,9 +138,80 @@ function run_period!(problem::Problem{T1,T2}, p::EasyDraw.Period, kind::Symbol, 
     elseif kind == :thermal
         thermodynamic!(m, g, b, time, solver)
     else
-        ramp = p.loading isa EasyDraw.Ramp ? time.tg : nothing
+        ramp = p.loading isa EasyDraw.Ramp ? time.ramp : nothing
         explicit!(m, g, b, time, solver; stop=time.t[2], plastic=p.plastic, t0=time.t[1], ramp,
                   name=p.plastic ? "elastoplastic" : "elastodynamic")
     end
     return nothing
+end
+
+# a run's HDF5 output and the text of its case TOML, if one was written, in its folder
+output_file(folder::AbstractString) = joinpath(folder, "$(basename(folder))_output.h5")
+function case_text(folder::AbstractString)
+    f = joinpath(folder, "$(basename(folder))_case.toml")
+    return isfile(f) ? read(f, String) : nothing
+end
+# the plot saved into `folder` after period `k`, when `plot.status`
+function save_period_plot(p::Problem, k, folder)
+    p.solver.plot.status || return nothing
+    solver   = p.solver
+    quantity = join([plot_entry(w).name for w ∈ solver.plot.what], "_")
+    name     = "$(length(p.mesh.prprt.L))d_$(solver.basis.which)_$(solver.basis.trsfr)_$(laws(p.mpts).elastic)_" *
+               "period$(k)_$(solver.solution)_$(quantity).png"
+    save_plot((; file=joinpath(mkpath(folder), replace(name, " " => "_"))))
+end
+
+"""
+    solve!(run::Run; output=output_file(run.folder), append=false) -> Run
+    solve!(file) -> file
+
+Solve a run's remaining periods (`solve!(D, S)`), its plots and output in its folder. On a `.jld2` (`setup`'s), the
+run is loaded, solved period by period and written back after each, its output continued: `load_run(file)` then holds
+the results, and an interrupted run resumes where its file stopped.
+"""
+function solve!(run::Run; output=output_file(run.folder), append::Bool=false)
+    solve!(run.discretum, run.sequence; folder=run.folder, output, append, case_text=case_text(run.folder))
+    return run
+end
+function solve!(file::AbstractString)
+    run = load_run(file)
+    for k ∈ run.discretum.period+1:length(run.sequence.periods)
+        solve!(run.discretum, run.sequence; folder=run.folder, output=output_file(run.folder), append=true, upto=k,
+               case_text=case_text(run.folder))
+        save_run(run, file)                                   # the state after each period
+    end
+    return file
+end
+
+"""
+    setup(case; folder=case_folder(case), overrides…) -> String
+
+A case made ready to solve in a folder: its discretum (`discretize(case)`) and its sequence (`sequence(case)`), the
+numerical `overrides` merged over its options field by field, saved as a `Run` (`save_run`, `<name>_run.jld2`) with
+the case as solved beside it (`save_case(file, case, sequence)`, `<name>_case.toml`), the initial fields plotted when
+`plot.status`; an output left there by an earlier run is removed. Returns the `.jld2` path, for `solve!(file)`. The
+folder is the case's (its run settings' `folder`, else its file's folder), a name under `dump/` or a path.
+
+# Examples
+```julia
+file = setup(slump())
+solve!(file)
+D = load_run(file).discretum               # the points, mesh and basis at the end
+```
+"""
+function setup(case::Case; folder::AbstractString=case_folder(case), overrides...)
+    @info "Setting up mesh & material point system for a $(length(case.layout.L))d problem ($(length(case.layout.zones)) zones)"
+    S   = sequence(case; overrides...)
+    run = Run(discretize(case; overrides...), S; folder)
+    D   = run.discretum
+    @info ic_log(D, S)
+    mkpath(run.folder)
+    S.options.plot.status && plot_initial_fields(period_problem(D, S, 1, period_kind(S.periods[1])), run.folder)
+    try
+        save_case(joinpath(run.folder, "$(basename(run.folder))_case.toml"), case, S; folder)
+    catch e
+        @warn "Case not written as TOML: $(sprint(showerror, e))"
+    end
+    rm(output_file(run.folder); force=true)                  # a new run starts a new output
+    return save_run(run)
 end

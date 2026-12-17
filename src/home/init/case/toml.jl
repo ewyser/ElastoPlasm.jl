@@ -66,13 +66,13 @@ config_dict(x) = x isa NamedTuple || x isa AbstractDict ? Dict{String,Any}(strin
 # ---- the case on disk: its layout's and settings' file
 
 """
-    save_case(file, case, solver; folder=case_folder(case)) -> file
+    save_case(file, case, sequence; folder=case_folder(case)) -> file
 
-Write a case as `solver` solves it (what `setup` writes beside a simulation): EasyDraw's `save_case`
-(the layout with its settings, SI throughout, φ in radians), with the settings' numerical options replaced by the
-solver's (those that differ from `get_default()`, as their `get_option()` labels, `option_labels`) and its run settings
-with `folder`, so that `Solver(load_case(file))` is the same solver. The physics options (the shared description's
-parts, `get_shared_parts()`, and `grf`) are the case's.
+Write a case as `sequence` solves it (what `setup` writes beside a run): EasyDraw's `save_case` (the layout with its
+settings, SI throughout, φ in radians), with the settings' numerical options replaced by the sequence's (those that
+differ from `get_default()`, as their `get_option()` labels, `option_labels`) and its run `folder`, so that
+`sequence(load_case(file))` is the same sequence. The physics options (the shared description's parts,
+`get_shared_parts()`, and `grf`) and the periods are the case's.
 
 A case file is written by part (EasyDraw's format since 2026-12-16), its physics in the keys of EasyDraw's shared
 description (`get_shared_keys()`): `[space]` (the domain and the zones' shapes), `[material.zone.<name>]` and
@@ -80,22 +80,20 @@ description (`get_shared_keys()`): `[space]` (the domain and the zones' shapes),
 `[material.defaults]` (the material constants set), `[material.mechanical]` (`law`, `model`, `behaviour`), `[fields]`
 (`T = "on"` for the thermal phase), `[evolution.sides]` (a boundary condition per side, roller where not set), one
 table per option section of ElastoPlasm's (`[basis]`, `[stab]`, `[grf]`, …), `[run]` (`folder`), and the periods,
-`[[evolution.period]]` with ElastoPlasm's `[[sequence.period]]` (`load_steps`), the solver's run settings written as
-periods (`run_periods`). EasyDraw's `load_case` reads it back, and the format before (`[domain]`, `[settings.*]`) too; it
+`[[evolution.period]]` with ElastoPlasm's `[[sequence.period]]` (`load_steps`). EasyDraw's `load_case` reads it back, and the format before (`[domain]`, `[settings.*]`) too; it
 refuses a file of ElastoPlasm's older format (`bcs`, `[material]`, `[solver]` beside `[domain]`, φ in degrees): set
 such a case up again from its example.
 
 # Throws
 - `ArgumentError`: when a zone is a `Region` predicate, which a file cannot hold.
 """
-function EasyDraw.save_case(file::AbstractString, case::Case, solver::Solver; folder::AbstractString=case_folder(case))
+function EasyDraw.save_case(file::AbstractString, case::Case, S::Sequence; folder::AbstractString=case_folder(case))
     s = case.settings
-    c = solver_config(solver)
-    numerics = config_changes(Base.structdiff(c, NamedTuple{(:run,)}), get_default())
+    numerics = config_changes(Base.structdiff(S.options, NamedTuple{(:solution, get_physics_sections()...)}), get_default())
     options = Dict{String,Any}(k => v for (k, v) ∈ s.options if k ∈ get_shared_parts() || Symbol(k) ∈ get_physics_sections())
     merge!(options, option_labels(config_dict(numerics)))
     run = merge(Dict{String,Any}(s.run), Dict{String,Any}("folder" => folder))
     settings = EasyDraw.Settings(; zones=s.zones, defaults=s.defaults, sides=s.sides, options, run, groups=s.groups,
-                                   group_values=s.group_values, sequence=run_periods(c.run))   # the solver's periods
+                                   group_values=s.group_values, sequence=s.sequence)
     return save_case(file, Case(case.layout, settings))
 end

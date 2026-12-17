@@ -1,4 +1,3 @@
-export elastoplastic!,elastodynamic!,thermodynamic!              
 
 """
     explicit_only(solver, name)
@@ -19,7 +18,7 @@ Advance a problem by the explicit MPM cycle from `time.t[1]` to `stop` [s], each
 elastic (`elasto`) or with the return map (`plastic`, `elastoplast`). The gravity is full, or with `ramp` [s] ramped up
 linearly over the first `ramp` seconds after `t0`. Plots and records at the checkpoints (`checkpoints`), on the
 solver's device (`to_device`), the host problem brought up to date there and at the end. What `solve!` runs for a
-dynamic period, and `elastodynamic!`/`elastoplastic!` for today's two stages.
+dynamic period.
 
 # Throws
 - `ArgumentError`: a solver whose solution is not `"explicit"` (`explicit_only`).
@@ -68,22 +67,6 @@ function explicit!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time
 end
 
 """
-    elastodynamic!(mpts, mesh, basis, time, solver)
-
-The elastic stage: the explicit cycle (`explicit!`) until `time.te`, the gravity ramped up over `time.tg` from 0.
-"""
-function elastodynamic!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time::Time{T1,T2},solver::Solver{T1,T2}) where {T1,T2}
-    return explicit!(mpts,mesh,basis,time,solver; stop=time.te, plastic=false, ramp=time.tg, name="elastodynamic!")
-end
-"""
-    elastoplastic!(mpts, mesh, basis, time, solver)
-
-The plastic stage: the explicit cycle with the return map (`explicit!`) until `time.t[2]`, the gravity in full.
-"""
-function elastoplastic!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time::Time{T1,T2},solver::Solver{T1,T2}) where {T1,T2}
-    return explicit!(mpts,mesh,basis,time,solver; stop=time.t[2], plastic=true, name="elastoplastic!")
-end
-"""
     thermodynamic!(mpts::Point{T1,T2,D,CM},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},time::Time{T1,T2},instr::S) where {T1,T2,D,CM,S<:Solver{T1,T2,D}}
 
 Run the explicit thermodynamic workflow for the given mesh, material points, constitutive model, and simulation configuration.
@@ -131,8 +114,3 @@ function thermodynamic!(mpts::Point{T1,T2,D,CM},mesh::Mesh{T1,T2,D},basis::Basis
     finish!(prog)
     return nothing
 end
-
-# the workflows on a whole problem (`execute!(sim)`)
-elastodynamic!(p::Problem) = elastodynamic!(p.mpts, p.mesh, p.basis, p.time, p.solver)
-elastoplastic!(p::Problem) = elastoplastic!(p.mpts, p.mesh, p.basis, p.time, p.solver)
-thermodynamic!(p::Problem) = thermodynamic!(p.mpts, p.mesh, p.basis, p.time, p.solver)

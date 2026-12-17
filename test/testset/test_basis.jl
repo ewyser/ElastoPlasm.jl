@@ -53,7 +53,8 @@ function test_basis(n::Integer=4, m::Integer=4; which::Vector{String}=["bsmpm","
         case  = Case(Layout(; L, nel, ni=2, zones=[Zone("material", Block([0.0, 0.0], L))]),     # n × m unit cells, filled
                      case_settings(; solver=(; basis=(; which=w), plot=(; status=false)), run=(; folder="test/basis_$(w)")))
         jld2  = setup(case)
-        problem = load_simulation(jld2).problem
+        run     = load_run(jld2)                                 # its first period's problem: the parts and a solver
+        problem = ElastoPlasm.period_problem(run.discretum, run.sequence, 1, :dynamic)
         mesh  = problem.mesh
         mpts  = problem.mpts
         basis = problem.basis

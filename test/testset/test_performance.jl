@@ -58,7 +58,8 @@ end
 
 function run_bench(L,nel)
     simfile = setup(slump(nel; folder = "test/performance"))
-    suite = define_benchs(load_simulation(simfile).problem)
+    run   = load_run(simfile)                                    # its first period's problem: the parts and a solver
+    suite = define_benchs(ElastoPlasm.period_problem(run.discretum, run.sequence, 1, :dynamic))
     if length(L) == 2
         dim = "2d" 
     elseif length(L) == 3

@@ -60,24 +60,25 @@
     julia> using ElastoPlasm
     ┌ Welcome to ϵlastσPlasm 👻 v0.4.2
     │ New comer ? Try slumping out
-    │   jld2  = setup(slump(;cli()...));
-    └   execute!(jld2);
+    │   file = setup(slump(; cli()...));
+    └   solve!(file);
 
     julia> 
     # plasming begins here!
     ```
-5. **Your own problem:** describe it as data (domain, zones of material, boundaries, solver options,
-   run settings), or draw it in a window (see `?draw_case`):
+5. **Your own problem:** describe it as data (domain, zones of material, boundaries, numerical options,
+   periods), or draw it in a window (see `?draw_case`); a case is made discrete (`discretize`), its periods read
+   (`sequence`) and solved (`solve!`), one solver per period (an equilibrium by dynamic relaxation, a dynamic period
+   by explicit MPM):
     ```julia
     layout = Layout(; L=[20.0, 10.0], nel=[20, 10],                                       # the geometry
                       zones=[Zone("soil", Block([0, 0], [20, 6])), Zone("rock", Block([0, 0], [20, 2]))])
     case = Case(layout, case_settings(; bcs=[:roller :roller; :fixed :free],              # its values
                                         properties=Dict("rock" => (; E=5e7)), run=(; folder="layers")))
-    solver = Solver(case)     # how: the numerical options and run settings of the case's settings
-    check_case(case, solver)  # points, time step, warnings
-    execute!(setup(case, solver))   # results under dump/layers/ (kept until clean_dump())
-    gimp = Solver(case; basis=(; which="gimpm"))                                       # another solver, same case
-    execute!(setup(case, gimp; folder="layers_gimp"))
+    check_case(case)          # points, time step, warnings
+    solve!(setup(case))       # results under dump/layers/ (kept until clean_dump())
+    solve!(setup(case; basis=(; which="gimpm"), folder="layers_gimp"))                 # other numerics, same case
+    D = solve!(discretize(case), sequence(case))      # or in memory: D.mpts, D.mesh, D.basis
     save_case("layers.toml", case)    # geometry and settings in one file: EasyDraw opens it too
     case = load_case("layers.toml")   # and back
 

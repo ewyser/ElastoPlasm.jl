@@ -4,7 +4,8 @@
     EP = ElastoPlasm
     function block_problem(; kw...)
         c = block([16, 9]; plot=(; status=false), stab=(; aggregate=true), kw...)
-        p = Problem(c, Solver(c))
+        D, S = discretize(c), sequence(c)
+        p = EP.period_problem(D, S, 1, :static)                               # the block's equilibrium
         EP.ignite(p.mpts, p.mesh, p.basis, p.solver)
         return p
     end
@@ -49,11 +50,11 @@
         end
     end
     @testset "a run" begin
-        q = block_problem()
-        its = elastoquasistatic!(q; lstps=2, G=10.0)
+        relax(q; kw...) = EP.elastoquasistatic!(q.mpts, q.mesh, q.basis, q.time, q.solver; kw...)
+        its = relax(block_problem(); lstps=2, G=10.0)
         @test all(its .< 1_000)
-        @test_throws ArgumentError elastoquasistatic!(block_problem(; basis=(; which="bsmpm")); lstps=1)
+        @test_throws ArgumentError relax(block_problem(; basis=(; which="bsmpm")); lstps=1)
         c = block([16, 9]; plot=(; status=false), stab=(; aggregate=true), basis=(; which="bsmpm"))
-        @test any(contains("stab.aggregate"), check_case(c, Solver(c)).errors)
+        @test any(contains("stab.aggregate"), check_case(c).errors)
     end
 end

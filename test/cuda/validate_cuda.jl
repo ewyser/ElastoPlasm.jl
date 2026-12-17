@@ -61,8 +61,7 @@ for (dims, nel) ∈ (("2D", [16, 4]), ("3D", [8, 2, 2])), (name, opts) ∈ confi
     key = "$dims, $name"
     t = @elapsed compile[key] = try
         c = with_run(slump(nel; width=L2[2], noplot..., opts..., DEVICE...); te=0.02)
-        p = Problem(c, Solver(c))
-        elastodynamic!(p); elastoplastic!(p)
+        p = solve!(discretize(c), sequence(c))                          # its two periods, elastic then plastic
         all(v -> all(isfinite, v), p.mpts.x) && all(isfinite, p.mpts.J) ? "ok" : "ok (ran; non-finite values)"
     catch e
         first(sprint(showerror, e), 2000)
@@ -83,15 +82,15 @@ end
 totals(p) = Dict("runout" => Float64(maximum(getindex.(p.mpts.x, 1))), "epII" => Float64(maximum(first.(p.mpts.s.ϵpII))),
                  "kinetic" => Float64(sum(p.mpts.s.m .* sum.(abs2, p.mpts.s.v)) / 2))
 accuracy = Dict{String,Any}()
-for (name, opts, workflows, te) ∈ (("elastic, Float64", (;), (elastodynamic!,), 0.5),
-                                   ("plastic, DP, Float64", (;), (elastodynamic!, elastoplastic!), 1.0),
-                                   ("plastic, von Mises, Float64", (; material=(; plastic="VM")), (elastodynamic!, elastoplastic!), 1.0),
-                                   ("plastic, DP, Float32", (; dtype=(; precision="32-bit precision (or single precision)")), (elastodynamic!, elastoplastic!), 1.0))
+for (name, opts, plastic, te) ∈ (("elastic, Float64", (;), false, 0.5),
+                                 ("plastic, DP, Float64", (;), true, 1.0),
+                                 ("plastic, von Mises, Float64", (; material=(; plastic="VM")), true, 1.0),
+                                 ("plastic, DP, Float32", (; dtype=(; precision="32-bit precision (or single precision)")), true, 1.0))
     try
-        hc = with_run(slump([40, 10]; noplot..., opts...); te)
-        dc = with_run(slump([40, 10]; noplot..., opts..., DEVICE...); te)
-        host, dev = Problem(hc, Solver(hc)), Problem(dc, Solver(dc))
-        foreach(w -> (w(host); w(dev)), workflows)
+        tep = plastic ? te/2 : 0.0                                       # a plastic period after the elastic one, or none
+        hc = with_run(slump([40, 10]; noplot..., opts...); te, tep)
+        dc = with_run(slump([40, 10]; noplot..., opts..., DEVICE...); te, tep)
+        host, dev = solve!(discretize(hc), sequence(hc)), solve!(discretize(dc), sequence(dc))
         a, b = fields(host), fields(dev)
         rel = Dict(k => norm(a[k] .- b[k]) / max(norm(a[k]), floatmin()) for k ∈ keys(a))
         th, td = totals(host), totals(dev)
@@ -103,6 +102,9 @@ for (name, opts, workflows, te) ∈ (("elastic, Float64", (;), (elastodynamic!,)
     end
 end
 report["accuracy"] = accuracy
+
+# a case's first period: its parts with a solver compiled for it
+first_problem(c) = (D = discretize(c); S = sequence(c); EP.period_problem(D, S, 1, EP.period_kind(S.periods[1])))
 
 # ---- 4. time per elastoplastic step, host (this process's threads) and device, after a warm-up
 function step_time(p; steps=20, warm=3)
@@ -122,9 +124,9 @@ for nel ∈ sizes, (prec, dt) ∈ (("Float64", (;)), ("Float32", (; dtype=(; pre
     key = "$(join(nel, "x")), $prec"
     try
         hc, dc = slump(nel; width=L2[2], noplot..., dt...), slump(nel; width=L2[2], noplot..., dt..., DEVICE...)
-        h = step_time(Problem(hc, Solver(hc)))
-        d = step_time(Problem(dc, Solver(dc)))
-        n = Problem(hc, Solver(hc)).mpts.nmp
+        h = step_time(first_problem(hc))
+        d = step_time(first_problem(dc))
+        n = discretize(hc).mpts.nmp
         timing[key] = Dict("particles" => Int(n), "host_s_per_step" => h, "device_s_per_step" => d, "speedup" => h / d)
         println(rpad(key, 24), "$n points: host $(round(1e3h; digits=2)) ms, device $(round(1e3d; digits=2)) ms per step, ×$(round(h/d; digits=1))")
     catch e
@@ -133,17 +135,17 @@ for nel ∈ sizes, (prec, dt) ∈ (("Float64", (;)), ("Float32", (; dtype=(; pre
 end
 report["timing"] = timing
 
-# ---- 5. a simulation saved with a device solver loads where CUDA is not loaded (ElastoPlasm's own environment)
-file = joinpath(mktempdir(), "device_simulation.jld2")
+# ---- 5. a run set up for the device loads where CUDA is not loaded (ElastoPlasm's own environment), solved on its host
+file = joinpath(mktempdir(), "device_run.jld2")
 sc = slump([16, 4]; noplot..., DEVICE...)
-save_simulation(Simulation(Problem(sc, Solver(sc))), file)
-cmd = `$(Base.julia_cmd()) --project=$ROOT -e 'using Pkg; Pkg.instantiate(; io=devnull); using ElastoPlasm; s = load_simulation(ARGS[1]); print(nameof(typeof(ElastoPlasm.exec_backend(s.problem.solver))))' $file`
+save_run(Run(discretize(sc), sequence(sc)), file)
+cmd = `$(Base.julia_cmd()) --project=$ROOT -e 'using Pkg; Pkg.instantiate(; io=devnull); using ElastoPlasm; r = load_run(ARGS[1]); p = ElastoPlasm.period_problem(r.discretum, r.sequence, 1, :dynamic); print(nameof(typeof(ElastoPlasm.exec_backend(p.solver))))' $file`
 report["roundtrip"] = try
     "loaded, on " * last(split(readchomp(cmd), "\n"))   # its last line (ElastoPlasm prints a banner first)
 catch e
     first(sprint(showerror, e), 2000)
 end
-println("saved with a device solver, loaded without CUDA: ", report["roundtrip"])
+println("set up for the device, loaded without CUDA: ", report["roundtrip"])
 
 out = joinpath(ROOT, "dump", "cuda_validation", "report.toml")
 mkpath(dirname(out))

@@ -13,7 +13,7 @@
     GIMP's domain); leave number, array and part types unbounded (bounds referring
     to other parameters made compilation three times slower, `architecture.md`). Array and part parameters come after
     the dispatched ones, in field order, with a constructor taking them from the arguments and checking what must agree
-    (`Mesh{T1,T2,D}(…)`; `Problem(case, solver)` builds its parts in the solver's `T1`, `T2`, `D`; `Point(…)` takes
+    (`Mesh{T1,T2,D}(…)`; `discretize` builds its parts in the `dtype`'s `T1`, `T2`; `Point(…)` takes
     its dispatched parameters from its solid phase).
   - Parameter lists without spaces (`{T1,T2,D}`); fields as `name ::T`, aligned.
   - An abstract type only when code dispatches on it, named after the role of the field it types
@@ -31,7 +31,7 @@
   no values; `Settings` hold values by zone name with no meaning given to them; a `Case` (EasyDraw's) checks only that
   the two agree; EasyDraw's description (`src/description/`, since `feat-continuum`) gives the shared keys
   (`material.*`, `fields.*`, `evolution.*`) a meaning no method depends on (a constitutive model is a name and its
-  parameters, `Model`), and knows no method; ElastoPlasm gives the values their meaning (`case_physics`, `Solver(case)`); a `Solver` holds nothing
+  parameters, `Model`), and knows no method; ElastoPlasm gives the values their meaning (`case_physics`, `discretize`, `sequence`); a `Sequence` holds nothing
   of a case. In EasyDraw's window, `Geometry` knows no values and `Values` know zones only by id; a page knows the
   parts it edits or shows; the frame knows no page; which pages a window has is the opening function's choice. A new
   page is a type, its methods and a QML file in `src/pages/<page>/`, nothing elsewhere.
@@ -55,13 +55,13 @@
   pattern already validated on the sibling path (explicit ↔ dynamic_relaxation) rather
   than reinventing it — these two solver directories are meant to stay structurally
   parallel.
-- Verify refactors by actually running the `setup(slump(...))` → `execute!(jld2)`
-  pipeline end-to-end and inspecting real post-run field values (`load_simulation(jld2).problem`),
+- Verify refactors by actually running the `setup(slump(...))` → `solve!(file)`
+  pipeline end-to-end and inspecting real post-run field values (`load_run(file).discretum`),
   not just a clean load — a file can `include` cleanly and a run can finish and still be
   functionally broken (wrong kwarg name, stale dict key, matrix-style indexing into what's now a
   `Vector{SVector}`, or — as happened once with the old `elastoplasm(jld2)`, which discarded its result — silently
-  operating on the untouched pre-simulation state; `execute(jld2)` returns its result but leaves the
-  file, so read a run's results from what it returns, or run `execute!`). For plumbing changes, compare final states bit for bit
+  operating on the untouched pre-simulation state; read a run's results from the file `solve!(file)` wrote, or
+  from the discretum `solve!(D, S)` returns). For plumbing changes, compare final states bit for bit
   against the parent commit, single-threaded (`gotchas.md`).
 - `test/testset/test_performance.jl` benchmarks core kernels directly via
   `solver.cairn.*`; keep it in sync with the `Cairn` dispatch-table shape whenever that

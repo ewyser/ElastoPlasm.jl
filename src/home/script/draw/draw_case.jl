@@ -12,11 +12,11 @@ the case 3D; points per element; and the zones, drawn as polygons, rectangles, t
 (each zone's optional cohesion, residual cohesion, friction angle, temperature, Young's modulus, Poisson's ratio and
 density; the defaults, the case's material; a boundary condition per side), **Options** (another catalog file can be
 loaded there; solver options from drop-down lists, any value for numeric ones, ticked to override the defaults; the
-plotted variables) and **Create** (the run settings: workflow, times or load steps; `check_case` and the estimated
-time step). "Start from a file…" opens a case file.
+plotted variables), **Workflow** (the periods: an equilibrium in load steps, or a dynamic period, elastic or plastic,
+its duration and gravity ramp) and **Create** (`check_case` and the estimated time step). "Start from a file…" opens a case file.
 What it offers is `get_catalog()`. **Create…**, at the end of the Create page, asks for the case's folder (chosen or
 made in the system's folder dialog): the case is written there as `<name>_case.toml`, its runs go there (`run.folder`:
-`execute!(setup(case))`), and the window returns the `Case` (errors block it, warnings ask for a second
+`solve!(setup(case))`), and the window returns the `Case` (errors block it, warnings ask for a second
 click). **Cancel**, closing the window or Ctrl-C returns `nothing`. It draws zones in x–z (polygons, blocks, balls as
 circles). To give the same geometry other values, see `assign_case`.
 """
@@ -50,12 +50,12 @@ end
 """
     case_hooks() -> NamedTuple
 
-What the drawing window calls back for a case: its checks (`check_case` with its solver), what **Create…** writes (the
+What the drawing window calls back for a case: its checks (`check_case`), what **Create…** writes (the
 case, its run folder set to the chosen folder, as `<name>_case.toml` there; the window returns that case), what "Start
 from a file…" reads (a case file), and its title.
 """
 function case_hooks()
-    check = c -> check_case(c, Solver(c))
+    check = c -> check_case(c)
     save  = function (c, dir)
         run = merge(c.settings.run, Dict{String,Any}("folder" => dir))             # its runs go to the chosen folder
         s = c.settings

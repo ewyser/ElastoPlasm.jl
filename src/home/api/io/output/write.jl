@@ -96,7 +96,7 @@ end
 """
     record!(mpts, mesh, time, solver; step=0, loadstep=false)
 
-Write a frame of the run's HDF5 output, if `execute!` has one open (with `solver.output.status`):
+Write a frame of the run's HDF5 output, if `solve!` has one open (with `solver.output.status`):
 the selected fields at `time.t[1]` (a time, or with `loadstep` a load step) and the step count
 `step`. Workflows call it at their checkpoints; it does nothing without an open output, and does not
 write the same time twice in a row.

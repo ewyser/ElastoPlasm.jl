@@ -9,9 +9,9 @@
     noplot = (; plot=(; get_default().plot..., status=false))
     L      = [64.1584, 64.1584/4]
     function flat(jld2)
-        pb = load_simulation(jld2).problem; basis, solver = pb.basis, pb.solver
+        run = load_run(jld2); pb, S = run.discretum, run.sequence; basis, o = pb.basis, S.options
         m, c = pb.mpts, pb.mpts.s.cmp
-        case = load_case(replace(jld2, "_simulation.jld2" => "_case.toml"))   # its boundaries and laws, once the solver's
+        case = load_case(replace(jld2, "_run.jld2" => "_case.toml"))          # its boundaries and laws
         return Dict{String,Any}(
             "x" => reduce(hcat, m.x), "Omega" => m.Ω₀, "n0" => m.n₀, "rho0" => m.s.ρ₀, "rho" => m.s.ρ, "m" => m.s.m,
             "Gc" => getfield.(c, :Gc), "Kc" => getfield.(c, :Kc), "Hp" => getfield.(c, :Hp), "c0" => getfield.(c, :c₀),
@@ -19,8 +19,8 @@
             "v" => reduce(hcat, m.s.v), "T" => isnothing(m.t) ? Float64[] : m.t.T,
             "c" => isnothing(m.t) ? Float64[] : m.t.c, "k" => isnothing(m.t) ? Float64[] : m.t.k,
             "bcs" => Float64.(pb.mesh.s.bcs.status), "N" => basis.N,
-            "time" => [pb.time.t; pb.time.te; pb.time.tg; pb.time.tep],
-            "solver" => string((solver.solution, solver.basis, solver.stab, (; dirichlet=case_physics(case).bcs), case_physics(case).laws, solver.dtype)))
+            "periods" => string([(p.duration, p.inertia, p.plastic, p.loading) for p ∈ S.periods], S.load_steps),
+            "options" => string((o.basis, o.stab, (; dirichlet=case_physics(case).bcs), case_physics(case).laws, o.dtype)))
     end
     # (problem, is the point order meaningful): the collision's disks may come in any order
     cases = [

@@ -4,27 +4,11 @@
 
 The backend a solver runs on, for the solver or its configuration (`instr`): its platform's (`backend.exec`, the
 UnifiedBackend `Platform` `build_solver` selected), `CPU()` for the host. The kernels are built on it (`init_ignite`,
-`init_mapsto`, `init_update`, `init_implicit`), the workflows synchronize on it and `to_device` moves a problem to it:
+`init_mapsto`, `init_update`, `init_implicit`), the periods synchronize on it and `to_device` moves a discretum to it:
 the solver is where the backend is read, never the arrays.
 """
 function exec_backend(x)
     return x.backend.exec.backend
-end
-
-"""
-    solver_config(solver) -> NamedTuple
-
-A solver's configuration, the sections `build_solver` takes, with its run settings: what `save_simulation` keeps of a
-solver, without the selected platform (`backend.exec`) or the kernels (`cairn`), which `load_simulation` rebuilds where
-the file is loaded. `stored_solver(solver)` is the solver holding only it (`cairn = nothing`).
-"""
-function solver_config(s::Solver)
-    return (; solution=s.solution, dtype=s.dtype, basis=s.basis, stab=s.stab, plot=s.plot,
-              output=s.output, backend=(; select=s.backend.select), run=s.run)
-end
-function stored_solver(s::Solver{T1,T2,D}) where {T1,T2,D}
-    c = solver_config(s)
-    return Solver{T1,T2,D}(s.solution, c.dtype, c.basis, c.stab, c.plot, c.output, c.backend, c.run, nothing)
 end
 
 """
@@ -50,7 +34,7 @@ end
 """
     Solver(; dim=2, sections…) -> Solver
 
-A solver for `dim`-dimensional cases, written in code (`Solver(case)` reads one from a case's settings): `get_default()`
+A solver for `dim`-dimensional cases, written in code (`solve!` compiles its own per period): `get_default()`
 with `sections` merged over it (`solver_instr`), the execution backend resolved and the kernel table (`cairn`) built;
 the run settings are `get_run()`'s. The physics (`material`, `grf`, `bcs`) is a case's, so it is refused here
 (`ArgumentError`).
@@ -102,9 +86,8 @@ end
 
 The solver of a complete configuration `instr` (`get_default()`'s numerical sections, merged; with its run settings as
 `run`, else `get_run()`'s, `solver_run`): the execution backend selected (`backend.select`, through UnifiedBackend,
-unless `backend.exec` is given) and the kernels built on it (`cairn`). Both `Solver` constructors end with it, and
-`load_simulation` rebuilds a saved solver with it from its stored configuration (`solver_config`), so the device is
-picked on the machine that loads the file.
+unless `backend.exec` is given) and the kernels built on it (`cairn`). `Solver(; dim, …)` ends with it, and `solve!`
+compiles each period's solver with it (`period_problem`), so the device is picked on the machine that solves.
 """
 function build_solver(instr::NamedTuple, dim::Integer)
     # Set execution backend
