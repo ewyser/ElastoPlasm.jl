@@ -11,10 +11,10 @@ What is solved and how, built: the material points `mpts`, the background `mesh`
 (connectivity, shape functions, transfer scheme), the `time` stages and the `solver` (configuration, run settings and
 kernels). Workflows run on it (`elastodynamic!(problem)`), and a `Simulation` holds it, ready to run (`execute!`).
 
-A problem is always built from a case and a solver: the mesh from the case's domain and boundary conditions
-(`setup_mesh`), the material points from its zones, constants, laws and random field (`case_points`, `setup_mpts`),
-in the solver's precision, the time stages from the solver's run settings and the basis from the solver's
-(`setup_basis`). The case is not kept: the built objects hold all it describes, and `setup` writes it as
+A problem is always built from a case and a solver: the case's continuum (EasyDraw's `case_continuum`, read with
+`get_case_catalog()`) made discrete (`discretize`: the mesh over its domain with its boundary conditions, the material
+points from its zones, models and random field, the basis) in the solver's precision and with the solver's basis, and
+the time stages from the solver's run settings. The case is not kept: the built objects hold all it describes, and `setup` writes it as
 TOML beside the `.jld2`. For a case solved as its settings say, `Problem(case, Solver(case))`.
 
 # Fields
@@ -41,10 +41,9 @@ end
 function Problem(case::Case, solver::Solver{T1,T2,D}) where {T1,T2,D}
     L, nel = case.layout.L, case.layout.nel
     length(L) == D || throw(ArgumentError("a $(D)D solver cannot solve a $(length(L))D case: build one for it, Solver(case)"))
-    ph     = case_physics(case)
-    mesh   = setup_mesh(L, nel, ph.bcs, solver; thermal=ph.thermal)
-    mpts   = setup_mpts(mesh, case_points(case, mesh), ph.laws; thermal=ph.thermal)
+    ph     = case_physics(case)                               # checked, and its boundaries and random field
+    C      = EasyDraw.case_continuum(case; catalog=get_case_catalog())
+    d      = discretize(C; nel, ni=case.layout.ni, bcs=ph.bcs, basis=solver.basis, dtype=(T1, T2), grf=ph.grf)
     time   = setup_time(solver; te=solver.run.te, tg=solver.run.tg, tep=solver.run.tep)
-    basis  = setup_basis(mesh, mpts, solver)
-    return Problem{T1,T2,D,typeof(mpts),typeof(mesh),typeof(basis),typeof(solver)}(mpts, mesh, basis, time, solver)
+    return Problem{T1,T2,D,typeof(d.mpts),typeof(d.mesh),typeof(d.basis),typeof(solver)}(d.mpts, d.mesh, d.basis, time, solver)
 end

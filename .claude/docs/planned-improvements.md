@@ -320,7 +320,7 @@
     `case_points` would take a per-property `grf.fields` config and call `property_field` for each
     listed property. Open questions: truncation at a floor vs lognormal mapping for positive-only
     properties (needs a reference in `reference/library/`, e.g. Fenton & Griffiths 2008); whether zone values
-    override or centre the random value (today a zone setting `c0` overrides it); independent vs
+    override or centre the random value (centre since Phase 4 step 3: the continuum does not say which zone set it); independent vs
     cross-correlated fields (shared harmonics).
 - **Setup cost — `e2e` fixed (then removed with non-local regularization); IC plot and export are what's left.** `e2e` (`init/basis/e2e.jl`)
   filled a `SparseMatrixCSC` entry by entry; in 1D/3D each row insert shifted all later storage, so
@@ -502,7 +502,8 @@
   step 1 is done: an initial velocity by zone in the description (`fields.v0`, `Fields.v0`), which the collision
   example needs. Step 2 is done: ElastoPlasm reads and writes a case's physics in the shared keys (`get_shared_keys()`,
   `shared_options`; `get_catalog()` built from `description_catalog()`), the examples' files rewritten in them, every
-  setup bit-identical; `case_physics`, `Problem` and the run settings are unchanged until steps 3–4. Left: (4) ElastoPlasm on the full API (`discretize`, `sequence`, `solve!`; a period static → dynamic
+  setup bit-identical; `case_physics`, `Problem` and the run settings are unchanged until steps 3–4. Step 3 is done: `discretize(C; …) → Discretum` (the continuum made discrete, no solver), through which
+  `Problem(case, solver)` is built, every setup bit-identical; the random field now centres on each zone's `c0`. Left: (4) ElastoPlasm on the full API (`discretize`, `sequence`, `solve!`; a period static → dynamic
   relaxation, dynamic → explicit), its examples in the shared keys, with the shared meanings decided on 2026-11-14 (von
   Mises `c0` as √J₂, so κ = √2·c0; 2D Drucker–Prager by Popov et al. Eq 13, which changes results; `rho_s` and `n0`
   instead of `rho0`); planned with a before/after class diagram first. Not in the description yet: displacements and loads

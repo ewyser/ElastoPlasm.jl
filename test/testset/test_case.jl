@@ -79,6 +79,22 @@
         @test_throws ArgumentError Solver(; material=(; plastic="DP"))                      # physics: a case's
         @test length(check_case(s).info) == 1 && length(check_case(s, a).info) == 2          # the solver's adds the time step
     end
+    @testset "discretize: a continuum made discrete, a problem's parts" begin
+        s = mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2])), Zone("b", Ball([4, 2], 1.0))],
+                   properties=Dict("b" => (; E=5e6, v=[1.0, 0.0])), bcs=[:roller :roller; :fixed :free], run=(; te=1.0))
+        C = case_continuum(s; catalog=EP.get_case_catalog())
+        d = discretize(C; nel=[8, 4], ni=2, bcs=case_physics(s).bcs)
+        p = Problem(s, Solver(s))
+        @test d isa Discretum{Int64,Float64,2} && d.t == 0.0 && d.period == 0
+        @test d.mpts.x == p.mpts.x && d.mpts.s.v == p.mpts.s.v && d.mesh.x == p.mesh.x && d.basis.e2n == p.basis.e2n
+        @test getfield.(d.mpts.s.cmp, :Gc) == getfield.(p.mpts.s.cmp, :Gc)                  # the zones' models
+        @test discretize(C; nel=[8, 4], dtype=(Int32, Float32)) isa Discretum{Int32,Float32,2}   # another precision
+        @test discretize(C; nel=[8, 4], basis=(; which="gimpm")).basis.kind isa EP.GimpBasis
+        @test_throws ArgumentError discretize(C; nel=[8, 4, 2])
+        odd(k, v) = case_continuum(Case(s.layout, (t = deepcopy(s.settings); t.zones["a"] = Dict{String,Any}(k => v); t)); catalog=EP.get_case_catalog())
+        @test_throws ArgumentError discretize(odd("material.mechanical.phi_drop", 0.1); nel=[8, 4])   # not ElastoPlasm's
+        @test_throws ArgumentError discretize(odd("material.thermal.beta_s", 1.0e-5); nel=[8, 4])
+    end
     @testset "points: last zone wins, overrides, velocity" begin
         s = mkcase(; L=[4, 2], nel=[4, 2], ni=2,
                    zones=[Zone("all", Block([0, 0], [4, 2])), Zone("left", Block([0, 0], [1, 2])), Zone("none", Block([10, 10], [11, 11]))],

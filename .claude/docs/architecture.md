@@ -121,14 +121,18 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   sections merged. Both refuse physics (`material`, `grf`, `bcs`: `refuse_physics`) and end with `build_solver`.
   `solution` follows the workflow unless set; an explicit workflow on an implicit solver is refused.
 - `Problem{T1,T2,D,P,M,B,S}` (`src/boot/needs/types/problem/problem.jl`) — what is solved and how, built: `mpts`,
-  `mesh`, `basis`, `time`, `solver`, built by `Problem(case, solver)`: the mesh from the case's domain and `bcs`
-  (`setup_mesh(L, nel, bcs, solver)`), the points from its zones, constants, `laws` and `grf` (`case_points(case,
-  mesh)`, `setup_mpts(mesh, pts, laws)`), in the solver's precision, the time stages from `solver.run`, the basis from
-  `solver.basis`. A solver of another dimension is refused. It is the one constructor (the user's decision: "A Problem
+  `mesh`, `basis`, `time`, `solver`, built by `Problem(case, solver)`: the case's continuum (EasyDraw's
+  `case_continuum`) made discrete (`discretize`, a `Discretum`: the mesh from the domain and `bcs`, the points from the
+  zones' models, the `grf`, the basis from `solver.basis`), in the solver's precision, and the time stages from
+  `solver.run`. A solver of another dimension is refused. It is the one constructor (the user's decision: "A Problem
   constructor always need a Case and a Solver"); a case solved as its settings say is `Problem(case, Solver(case))`.
   The parts' types are unbounded parameters, set by `Problem(case, solver)` from what it builds, all of the solver's
   `T1`, `T2`, `D` (no bounds naming other parameters, as in every container); `save_simulation`/`load_simulation` swap
   the solver of a built problem through `with_solver`. What workflows run on (`elastodynamic!(problem)`).
+- `Discretum{T1,T2,D,P,M,B}` (`src/boot/needs/types/problem/discretum.jl`, Phase 4 step 3) — a continuum made
+  discrete: `mpts`, `mesh`, `basis`, the time reached `t` and the periods done `period` (both 0 when built; mutable,
+  for step 4's `solve!`). Built by `discretize(C; nel, ni, bcs, basis, dtype, grf)` from EasyDraw's `Continuum`, no
+  solver involved (`setup_mesh(L, nel, bcs, T1, T2)`, `setup_basis(mesh, mpts, basis)`, the solver methods delegating).
 - `Simulation{P}` (`src/boot/needs/types/problem/simulation.jl`) — a problem ready to run in a folder: `problem`,
   `folder` (absolute; a name given is under `dump/`), built by `Simulation(problem; folder)`; its workflow and load
   steps are its solver's (`problem.solver.run`). `setup(case, solver; folder=case_folder(case))` builds,

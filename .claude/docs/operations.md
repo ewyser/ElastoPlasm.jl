@@ -156,8 +156,17 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   along y), `Region(f)` (a predicate on the point, code only, not writable to TOML). `Block` is not named
   `Box` because GLMakie exports `Box` (ambiguous when both are loaded). A point belongs to the **last** zone containing its sub-cell
   centre (`case_points`); unset constants come from the case's material (`case_physics`); the random field (its `grf`)
-  perturbs the cohesion of points whose zone does not set `c0`, evaluated over all points at once (the
-  RNG sequence of the old generators).
+  perturbs the cohesion of every point about its zone's `c0`, bounded below by its zone's `cr`, evaluated over all
+  points at once (the RNG sequence of the old generators). Until Phase 4 step 3 a zone setting `c0` was left
+  unperturbed; the shared description's continuum does not say which zone set a value (each zone's model holds all its
+  parameters), so the field now centres on every zone's value (the examples unchanged: none sets `c0` with the field on).
+- **`discretize(C; nel, ni, bcs, basis, dtype, grf) → Discretum`** (`src/home/init/case/discretize.jl`, Phase 4 step 3):
+  the case's continuum (EasyDraw's `Continuum`, `case_continuum(case; catalog=get_case_catalog())`, both re-exported)
+  made discrete: the mesh (`setup_mesh(L, nel, bcs, T1, T2)`), the points (`continuum_points`: the zones' models' parameters
+  by ElastoPlasm's names, a parameter the model lacks `get_material()`'s; one model for every zone; refused: `phi_drop`,
+  `soft_*`, `psi`, the solid's `beta_s`/`chi`, a freezing curve, a temperature not by zone) and the basis
+  (`setup_basis(mesh, mpts, basis)`), no solver needed. `get_case_catalog()` is `description_catalog()` with
+  `get_catalog()` over it. `Problem(case, solver)` and `case_points` are built through it, every setup bit-identical.
 - **`PointData`** is the explicit per-point contract (`xp`, `vp`, `zone`, `c0`, `cr`, `phi`, `Hp`, `E`,
   `nu`, `rho0`, `n0`, `T`, `cp`, `k`) that `setup_mpts`/`build_solid_phase`/`build_thermal_phase`/
   `setup_cmp` read; `PointData(xp, ni)` is a uniform default material (used by `sfrac.jl`'s

@@ -52,14 +52,20 @@ function mesh_coords(L::AbstractVector{T2}, h::AbstractVector{T2}, nel) where {T
 end
 
 """
+    setup_mesh(L, nel, bcs, T1, T2; thermal=false) -> Mesh
     setup_mesh(L, nel, bcs, solver; thermal=false) -> Mesh
 
-The background grid `[0, L]` with `nel` elements per axis, in the solver's precision: node coordinates, element size,
+The background grid `[0, L]` with `nel` elements per axis, of index type `T1` and float type `T2` (the solver's
+precision, in the second form): node coordinates, element size,
 boundary conditions (`bcs`, a case's: one `[lower upper]` row per axis, `get_bc`) and
 zero nodal fields of the solid phase and, with `thermal = true`, the thermal phase. Connectivity is
 built by `setup_basis`, once the material points exist.
 """
 function setup_mesh(L::AbstractVector, nel::AbstractVector, bcs::AbstractMatrix{Symbol}, solver::S; thermal::Bool=false) where {T1,T2,D,S<:Solver{T1,T2,D}}
+    return setup_mesh(L, nel, bcs, T1, T2; thermal)
+end
+function setup_mesh(L::AbstractVector, nel::AbstractVector, bcs::AbstractMatrix{Symbol}, ::Type{T1}, ::Type{T2}; thermal::Bool=false) where {T1,T2}
+    D          = length(L)
     h          = T2.(L ./ nel)
     xn,nel,nno = mesh_coords(T2.(L), h, nel)
     status,xB  = get_bc(xn,bcs)
