@@ -66,7 +66,7 @@ end
 """
     checkpoints(time, solver, stop) -> Vector{Tuple{T2, Bool, Bool}}
 
-The stops of an explicit workflow from the current time to `stop`, as `(t, plot, record)`: the
+The stops of a dynamic period from the current time to `stop`, as `(t, plot, record)`: the
 `plot.freq` grid (a live plot) and, with `output.status`, the `output.every` grid (an output frame),
 each ending at `stop` itself when the grid misses it, so the run ends at `stop` rather than at the last
 grid point before it (with `stop < plot.freq` the grid holds only the start: no step at all). Without

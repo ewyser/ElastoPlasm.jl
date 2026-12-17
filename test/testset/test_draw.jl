@@ -120,7 +120,7 @@
         ED.type_option!(e.values, "grf.param.σ", "7500"); @test e.values.options["grf"]["param"]["σ"] == 7500.0
         ED.tick_value!(e.values, "plot.what", findfirst(==("epII"), ED.field(e.values.catalog.options, "plot.what").values), true)
         @test e.values.options["plot"]["what"] == ["p", "epII"]
-        e.values.section = "plot"; ED.set_page!(e, :options); @test occursin("\"plastic strain\"", ED.panel_json(e))           # shown by its readable name
+        ED.set_page!(e, :options); @test occursin("\"plastic strain\"", ED.panel_json(e))           # shown by its readable name
         ED.set_option!(e.values, "material.mechanical.model", findfirst(==("VM"), ED.field(e.values.catalog.options, "material.mechanical.model").values)); ED.set_page!(e, :physics); @test !occursin("φ [°]", ED.panel_json(e))  # von Mises: no friction angle
         @test length(e.values.sequence) == 2                                                 # the default run: two dynamic periods
         ED.remove_entry!(e.values, 2); ED.remove_entry!(e.values, 1); ED.add_entry!(e.values)  # one equilibrium instead

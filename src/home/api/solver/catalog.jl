@@ -9,7 +9,7 @@ What the drawing window offers for a case (`draw_case`), as plain data shaped li
 `get_material()`'s defaults, the laws (`material.mechanical.law`, `.model`, `.behaviour`; `get_default()`'s laws) and the
 thermal switch `fields.T`; the boundary kinds (`get_boundary_kinds()`, roller by default); every solver option of
 `get_option()` but the laws with its `get_default()` value (but `dtype.T0`/`dtype.bits`, set from `dtype.precision` by
-`solver_instr`, and `solution`, set by the workflow), quantities by their readable names (`shown_name`); and the
+`solver_instr`, and `solution`, set per period), quantities by their readable names (`shown_name`); and the
 periods (the Workflow page, `"entry" => "period"`): the shared `evolution.analysis` (`static`, an equilibrium by dynamic
 relaxation, or `dynamic`, explicit), `elastic`, `duration`, `ramp`, and ElastoPlasm's own `sequence.load_steps` of an
 equilibrium (`get_run()`'s `lstps`). One `Dict` per field: `key`, `kind` (`"menu"`, `"numeric"`, `"integer"`,

@@ -35,7 +35,7 @@ end
 """
     host_only(solver, name)
 
-Refuse to run `name` (a workflow not yet ported to devices: dynamic relaxation, thermal) with a solver on a device,
+Refuse to run `name` (a period's solution not yet ported to devices: dynamic relaxation, thermal) with a solver on a device,
 with an `ArgumentError` naming the device, rather than failing deep inside a kernel.
 """
 function host_only(solver::Solver, name::AbstractString)

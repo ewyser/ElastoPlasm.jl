@@ -2,12 +2,12 @@
 """
     explicit_only(solver, name)
 
-Refuse to run `name`, an explicit workflow, with a solver of another solution (`solution = "implicit"`), with an
+Refuse to run `name`, an explicit period, with a solver of another solution (`solution = "implicit"`), with an
 `ArgumentError`, rather than stepping a problem set up for dynamic relaxation.
 """
 function explicit_only(solver::Solver, name::AbstractString)
     solver.solution == "explicit" && return nothing
-    throw(ArgumentError("$name is an explicit workflow, and this solver's solution is \"$(solver.solution)\": " *
+    throw(ArgumentError("$name is an explicit period, and this solver's solution is \"$(solver.solution)\": " *
                         "build one with solution = \"explicit\""))
 end
 
@@ -69,7 +69,7 @@ end
 """
     thermodynamic!(mpts::Point{T1,T2,D,CM},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},time::Time{T1,T2},instr::S) where {T1,T2,D,CM,S<:Solver{T1,T2,D}}
 
-Run the explicit thermodynamic workflow for the given mesh, material points, constitutive model, and simulation configuration.
+Run a heat-only period explicitly, for the given mesh, material points, constitutive model, and simulation configuration.
 
 # Arguments
 - `mpts::Point{T1,T2,D,CM}`: Material point data structure.

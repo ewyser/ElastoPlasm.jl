@@ -49,7 +49,7 @@ The solid phase of the material points: their mechanical state, one entry per po
 
 # Fields
 - `u::VV`: the displacement, an `SVector{D,T2}` per point: the step's, `dt·v`, on the explicit path; the total over
-  the workflow under dynamic relaxation.
+  the equilibrium under dynamic relaxation.
 - `v::VV`: the velocity [m/s].
 - `ρ₀::V`: the grain density [kg/m³]; `ρ::V`: the density, `(1 − n)ρ₀`.
 - `m::V`: the solid mass, `(1 − n₀)ρ₀Ω₀` [kg], constant: `deform!` keeps `ρ·Ω` equal to it, so kernels read `m`.

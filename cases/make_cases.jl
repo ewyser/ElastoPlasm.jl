@@ -6,7 +6,9 @@
 # `elastic`/`plastic`, `run.thermal`); on 2026-12-17 (`feat-continuum`, Phase 4 step 2) they were rewritten in the keys of
 # EasyDraw's shared description (`get_shared_keys()`: `[material.zone.<name>]`, `[fields.zone.<name>]`,
 # `[material.mechanical]` with `law`/`model`/`behaviour`, `fields.T = "on"`) with every side written, each example's
-# setup bit-identical (`test_setup`).
+# setup bit-identical (`test_setup`). Later, by hand: the block's `c0`/`cr` written as 20/√2 kPa (Phase 4 step 5, von
+# Mises `c0` a √J₂ strength, its run bit-identical), and `slump_static/` added (step 6), the slump's file with other
+# periods.
 using ElastoPlasm
 const EP = ElastoPlasm
 

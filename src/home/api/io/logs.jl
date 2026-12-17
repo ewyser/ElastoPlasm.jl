@@ -64,12 +64,12 @@ function describe_period(p, load_steps)
 end
 
 """
-    workflow_log(problem; msg="elastodynamic") -> String
+    period_log(problem; msg="") -> String
 
 What `solve!` logs before each period (`msg`, its name): version, threads, solution, elastic law,
-transfer scheme, basis, and F-bar or viscoplastic regularization when on (the latter for plastic workflows).
+transfer scheme, basis, and F-bar or viscoplastic regularization when on (the latter for plastic periods).
 """
-function workflow_log(p::Problem; msg::String="elastodynamic")
+function period_log(p::Problem; msg::String="")
     solver = p.solver
     # build the list of log lines
     logs = [

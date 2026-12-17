@@ -97,7 +97,7 @@ function solve!(D::Discretum{T1,T2,Dim}, S::Sequence; folder=nothing, output=not
             name = "period $k ($kind, $(p.plastic ? "plastic" : "elastic"))"
             task_local_storage(:output_recorder, rec) do
                 task_local_storage(:output_workflow, name)
-                @info workflow_log(problem; msg=name)
+                @info period_log(problem; msg=name)
                 run_period!(problem, p, kind, S.load_steps[k])
                 record!(problem.mpts, problem.mesh, problem.time, problem.solver)   # the state the period ends on
                 isnothing(folder) || save_period_plot(problem, k, folder)
