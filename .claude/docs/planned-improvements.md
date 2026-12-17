@@ -400,12 +400,12 @@
   Verified: von Mises return radial and matching a 3D return, K₀ yield onset between 60 and
   61 kPa (`κ = √2·20 kPa`, `ν = 0.3`), DP on the yield line with pressure unchanged (`ψ = 0`) and
   apex return under tension. `σzz` follows the elastic law of the full 3D strain.
-  - **DP's 2D parameter fit is not yet grounded in `reference/library/`.** 2D keeps the plane-strain match
-    to Mohr–Coulomb (`q_ϕ = 3 tan ϕ/√(9+12 tan²ϕ)`, `k_ϕ = 3c/√(9+12 tan²ϕ)`, FLAC theory
-    manual), chosen because it is meant for full invariants under plane strain; Huang et al.
-    (2015) only give the inner-cone fit used in 3D. Add the FLAC manual (or an equivalent
-    source) to `reference/library/` and check the fit's assumptions (it is derived for associated flow; the
-    code runs `ψ = 0`).
+  - **DP's 2D parameter fit — Popov et al. (2025) Eq 13 since Phase 4 step 5** (`materialParam`, `retmap/DP.jl`):
+    `η = sin ϕ`, `ηB = sin ψ`, `ξ = c cos ϕ` on √J₂, in `reference/library/` and the shared description's meaning (as the
+    capped model's cone). It replaced the FLAC plane-strain match (`3 tan ϕ/√(9+12 tan²ϕ)`, `3c/√(9+12 tan²ϕ)`), never
+    grounded in a library source; 3D keeps Huang et al.'s inner cone. Effect at φ ≈ 20°: η and ξ ~2% larger; the slump
+    (40 × 10, 15 s) is indistinguishable, its peak plastic strain 1% lower; the collapse's front 0.214 → 0.207 m, its
+    top-1% plastic strain 8.08 → 7.56 (figure `dump/dp_popov/dp_popov.png`).
 - **Nodal solid fraction, fixing small-cut nodes in DR — done, DR only.** `src/home/core/common/sfrac.jl`,
   after Xie, Navas & López-Querol (2026, *Eng. Comput.* 42:146, `reference/library/articles/mpm/semi_implicit/
   xie-etal-2026-semi-implicit-double-point.pdf`): nodal volume `V_I = Σ S_I,gp V_gp` over a completely filled grid (Eq 37,
