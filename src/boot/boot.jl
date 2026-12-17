@@ -1,5 +1,4 @@
 # Include dependencies
-using Revise,Pkg,Test
 using Plots,LaTeXStrings,ProgressMeter,REPL.TerminalMenus
 using LinearAlgebra,StaticArrays,SparseArrays,Random
 using JLD2,HDF5

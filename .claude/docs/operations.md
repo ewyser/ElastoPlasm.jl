@@ -540,7 +540,10 @@ julia --project=. -e 'using Pkg; Pkg.test()'          # or: include("test/runtes
 run (auto-runs all of them under `GITHUB_ACTIONS=true`). It swallows exceptions inside
 `runtests()`'s `try/catch` (just increments a fail counter) — when debugging a failing
 test file, `include()` it directly instead of through `runtests()` to see the real
-stacktrace, e.g.:
+stacktrace, e.g. as below. `Test`, `BenchmarkTools` and `JLArrays` are test-only dependencies (`[extras]`, installed by
+`Pkg.test()`), so outside it put an environment holding them on the load path
+(`JULIA_LOAD_PATH="@:<env with BenchmarkTools and JLArrays>:@stdlib"`; `Test` is a standard library). Until the
+audit of 2026-12-17 `Test`, `BenchmarkTools`, `Pkg` and `Revise` were dependencies of the package itself, unused by it.
 
 ```julia
 using Test,JLD2,ProgressMeter,Suppressor,Plots,LaTeXStrings,REPL.TerminalMenus,ElastoPlasm
