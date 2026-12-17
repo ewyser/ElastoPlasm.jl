@@ -29,7 +29,7 @@ end
 
 The keys of EasyDraw's shared description (`description_catalog()`) that a case's zones and defaults set, by
 ElastoPlasm's name (`get_zone_properties()`): a case file writes the shared key, ElastoPlasm reads it under its own
-name (`case_physics`). `rho0` is the grain density, the description's `rho_s`; `sigt`, the tensile strength, its
+name (`case_settings` writes them, `check_zones` checks them, `continuum_constants` reads them). `rho0` is the grain density, the description's `rho_s`; `sigt`, the tensile strength, its
 `sigma_t`; `T`, `cp`, `k` its initial temperature `T0`, solid heat capacity `cs` and conductivity `kappa_s`; `v`, the
 initial velocity, its `v0`.
 """
@@ -116,7 +116,7 @@ function get_boundary_kinds()
 end
 # the shapes (`Polygon`, `Block`, `Ball`, `Region`, their `inside` rule), `Zone`, `Layout`, `Settings` and `Case` are
 # EasyDraw's (lib/EasyDraw), imported in boot.jl; a case's zones may set only `get_zone_properties()`, checked by
-# `case_physics`
+# `check_zones`
 
 """
     case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal=false, run=(;)) -> Settings
@@ -167,18 +167,15 @@ end
 """
     case_physics(case) -> NamedTuple
 
-What ElastoPlasm reads from a case's settings as its physics, checked: what `discretize(case)` builds the points and
-the mesh from. A case (EasyDraw's `Case`: a layout with its settings) gives its values no meaning; this does.
+What ElastoPlasm reads from a case's settings besides its continuum, checked: the sides, the random field and the
+thermal switch, which `discretize(case)` takes with the continuum (`case_continuum`, which holds the zones' constants
+and the laws, `continuum_constants`). It checks every value of the settings: the zones' and defaults' keys (which the
+continuum's reading does not), the options and the run settings.
 
 # Fields
-- `material::NamedTuple`: the material constants: `get_material()`, with the settings' `defaults`.
-- `properties::Dict{String,NamedTuple}`: each zone's own constants, by zone name: `get_material()` keys, or an
-  initial velocity `v`; where a zone does not set one, the material's.
 - `bcs::Matrix{Symbol}`: the boundary condition of each side, one `[lower upper]` row per axis (x, then y in 3D,
   then z): the settings' `sides`, `"left"`/`"right"`, `"front"`/`"back"`, `"bottom"`/`"top"`, each `:free`,
   `:roller` (a side not set) or `:fixed`.
-- `laws::NamedTuple`: the constitutive laws, `(; elastic, plastic)`: the options `material.elastic` (`"hencky"`,
-  `"improved_hencky"` or `"hypoelastic"`) and `material.plastic` (`"DP"`, `"VM"` or `"DPC"`), `get_default()`'s where not set.
 - `grf::NamedTuple`: the random field of the cohesion, `(; status, covariance, param)`: the options `grf`,
   `get_default()`'s where not set.
 - `thermal::Bool`: whether to build the thermal phase: the shared option `fields.T`, `"on"`.
@@ -195,11 +192,11 @@ function case_physics(case::Case)
     l, s = case.layout, case.settings
     options = case_options(s.options)                        # every option, checked
     case_run(case)                                           # its run settings, checked
-    d = get_default()
-    laws = haskey(options, :material) ? merge_config(d.material, options.material; path="material.") : d.material
-    grf  = haskey(options, :grf) ? merge_config(d.grf, options.grf; path="grf.") : d.grf
-    return (; material=case_material(s.defaults), properties=case_properties(s.zones), bcs=case_bcs(s.sides, length(l.L)),
-              laws, grf, thermal=shared_options(s.options).thermal)
+    check_zones(s.zones)                                     # the zones' and defaults' keys, checked
+    check_defaults(s.defaults)
+    d   = get_default()
+    grf = haskey(options, :grf) ? merge_config(d.grf, options.grf; path="grf.") : d.grf
+    return (; bcs=case_bcs(s.sides, length(l.L)), grf, thermal=shared_options(s.options).thermal)
 end
 
 # the sides of a D-dimensional domain, each as its axis and end (1: lower, 2: upper) in `bcs`
@@ -213,28 +210,27 @@ end
 function named_tuple(x)
     return x isa AbstractDict ? (; (Symbol(k) => named_tuple(v) for (k, v) ∈ x)...) : x
 end
-# each zone's constants, by zone name: material constants (numbers) and a velocity (numbers)
-function case_properties(zones)
-    out, known = Dict{String,NamedTuple}(), get_zone_properties()
+# each zone's values, by zone name, checked: material constants (numbers) and a velocity (numbers)
+function check_zones(zones)
+    known = get_zone_properties()
     for (name, values) ∈ zones
         p   = Dict{Symbol,Any}(shared_name(k, "zone \"$name\"") => v for (k, v) ∈ values)
         bad = setdiff(keys(p), known)
         isempty(bad) || throw(ArgumentError("zone \"$name\": unknown properties $(collect(bad)); known: $(known)"))
         all(((k, v),) -> k == :v ? v isa Vector{Float64} : v isa Float64, p) ||
             throw(ArgumentError("zone \"$name\": its material constants are numbers, its velocity v a list of numbers"))
-        out[name] = (; p...)
     end
-    return out
+    return nothing
 end
-# the material: `get_material()` with the layout's defaults; a velocity among them (the window writes every zone value's
-# default) only at rest, a zone's own velocity being its `v`
-function case_material(defaults)
+# the defaults, checked: material constants; a velocity among them (the window writes every zone value's default) only
+# at rest, a zone's own velocity being its `v`
+function check_defaults(defaults)
     m, d = Dict{Symbol,Any}(shared_name(k, "the defaults") => v for (k, v) ∈ defaults), get_material()
     v = pop!(m, :v, Float64[])
     all(iszero, v) || throw(ArgumentError("the defaults: an initial velocity $(getfield(get_shared_keys(), :v)) is a zone's"))
     bad  = setdiff(keys(m), keys(d))
     isempty(bad) || throw(ArgumentError("unknown material constants $(collect(bad)); known: $(keys(d))"))
-    return (; (k => Float64(get(m, k, getfield(d, k))) for k ∈ keys(d))...)
+    return nothing
 end
 # the boundary conditions: the layout's sides, roller where a side is not set
 function case_bcs(sides, D)

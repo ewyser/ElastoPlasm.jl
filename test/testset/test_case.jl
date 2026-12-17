@@ -5,12 +5,16 @@
         case_physics(c)
         return c
     end
+    # the zones' constants and the laws, as the points are built from them (the case's continuum)
+    function consts(c)
+        return ElastoPlasm.continuum_constants(case_continuum(c; catalog=ElastoPlasm.get_case_catalog()))
+    end
     EP = ElastoPlasm
     @testset "specification and validation" begin
         s = mkcase(; L=[4, 2], nel=[4, 2], zones=[Zone("a", Block([0, 0], [4, 2]))], material=Dict("c0" => 1.0e3),
                    solver=(; basis=(; which="gimpm"), bcs=(; dirichlet=[:fixed :fixed; :fixed :free])))
-        @test case_physics(s).material.c0 == 1.0e3 && case_physics(s).material.E == get_material().E && case_physics(s).bcs == [:fixed :fixed; :fixed :free] && !haskey(s.settings.options, "bcs")
-        @test (case_physics(s).laws, case_physics(s).grf) == (get_default().material, get_default().grf)                # the physics: defaults
+        @test consts(s).byzone[:c0] == [1.0e3] && consts(s).byzone[:E] == [get_material().E] && case_physics(s).bcs == [:fixed :fixed; :fixed :free] && !haskey(s.settings.options, "bcs")
+        @test (consts(s).laws, case_physics(s).grf) == (get_default().material, get_default().grf)                # the physics: defaults
         @test EP.period_kind.(sequence(s).periods) == [:dynamic, :dynamic]                  # the default run: two periods
         q = mkcase(; L=[4, 1, 2], nel=[4, 2, 2], run=(; workflow="elastoquasistatic!"))
         @test (q.layout.L, q.layout.nel) == ([4.0, 1.0, 2.0], [4, 2, 2]) && EP.period_kind.(sequence(q).periods) == [:static]
@@ -33,7 +37,7 @@
                    material=(; c0=1.0e3), thermal=true, bcs=[:roller :roller; :fixed :free], solver=(; basis=(; which="gimpm")),
                    run=(; te=1.0))
         l, t = s.layout, s.settings
-        @test fieldnames(typeof(l.zones[1])) == (:name, :shape) && case_physics(s).properties == Dict("a" => (; E=5e6))   # geometry; values by name
+        @test fieldnames(typeof(l.zones[1])) == (:name, :shape) && consts(s).byzone[:E] == [5e6]   # geometry; values by name
         @test t.sides == Dict("bottom" => "fixed", "top" => "free")                         # a roller side: not written
         @test t.defaults == Dict("material.mechanical.c0" => 1.0e3) && t.options == Dict("basis" => Dict("which" => "gimpm"), "fields" => Dict("T" => "on"))   # shared keys
         @test case_physics(s).thermal && !haskey(t.run, "thermal")
@@ -54,8 +58,8 @@
     @testset "a solver solves a case" begin
         s = mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2]))], properties=Dict("a" => (; E=5e6)),
                    solver=(; material=(; plastic="VM"), stab=(; damping=0.2), plot=(; status=false)), run=(; te=1.0))
-        @test case_physics(s).laws == (; plastic="VM", elastic=get_default().material.elastic)
-        @test fieldnames(Case) == (:layout, :settings)                                     # EasyDraw's: the values read by case_physics
+        @test consts(s).laws == (; plastic="VM", elastic=get_default().material.elastic)
+        @test fieldnames(Case) == (:layout, :settings)                                     # EasyDraw's: the values read by case_continuum
         a = sequence(s)                                                                      # its numerics: from the settings
         @test a.options.stab.damping == 0.2 && a.periods[1].duration == 1.0
         b = sequence(s; basis=(; which="gimpm"), stab=(; locking=false))                     # overridden, field by field
@@ -145,20 +149,20 @@
                    material=(; c0=1.0e4, phi=25.0*π/180), solver=(; basis=(; which="gimpm", C_pf=0.37), stab=(; locking=false),
                    plot=(; what=["p"])), run=(; folder="x/y", te=1.0, workflow="elastodynamic!"))
         back = load_case(save_case(joinpath(mktempdir(), "p.toml"), s))
-        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, EP.period_run(back), case_physics(back).properties) ==
-              (s.layout.L, s.layout.nel, s.layout.ni, case_physics(s).bcs, case_physics(s).thermal, EP.period_run(s), case_physics(s).properties)
+        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, EP.period_run(back), consts(back).byzone) ==
+              (s.layout.L, s.layout.nel, s.layout.ni, case_physics(s).bcs, case_physics(s).thermal, EP.period_run(s), consts(s).byzone)
         z, z0 = back.layout.zones, s.layout.zones
-        @test [z.name for z ∈ z] == ["soil", "rock", "boulder", "lens"] && z[3].shape.radius == 1.0 && case_physics(back).properties["boulder"].v == [0.0, 0.0, -1.0]
+        @test [z.name for z ∈ z] == ["soil", "rock", "boulder", "lens"] && z[3].shape.radius == 1.0 && back.settings.zones["boulder"]["fields.v0"] == [0.0, 0.0, -1.0]
         @test z[4].shape.sizes == [4, 3] && z[4].shape.vertices == z0[4].shape.vertices      # several outlines
-        @test case_physics(back).properties["rock"].phi == 30.0*π/180 && case_physics(back).material.phi == case_physics(s).material.phi   # radians: exact
+        @test consts(back).byzone[:phi][2] == 30.0*π/180 && consts(back).byzone[:phi][1] == consts(s).byzone[:phi][1]   # radians: exact
         d = mktempdir()                                                                    # one geometry, two settings
         g = save_layout(joinpath(d, "slope.toml"), s.layout)
         dp, vm = (save_settings(joinpath(d, "$m.toml"), mkcase(; L=[20, 4, 10], nel=[20, 4, 10], ni=3, zones=s.layout.zones,
                                                            solver=(; material=(; plastic=m))).settings) for m ∈ ("DP", "VM"))
         a, b = load_case(g, dp), load_case(g, vm)
-        @test (case_physics(a).laws.plastic, case_physics(b).laws.plastic) == ("DP", "VM") && points(a) == points(b)
+        @test (consts(a).laws.plastic, consts(b).laws.plastic) == ("DP", "VM") && points(a) == points(b)
         sb = sequence(back).options
-        @test case_physics(back).material.c0 == 1.0e4 && (sb.basis.which, sb.basis.C_pf, sb.stab.locking, sb.plot.what) == ("gimpm", 0.37, false, ["p"])
+        @test consts(back).byzone[:c0][1] == 1.0e4 && (sb.basis.which, sb.basis.C_pf, sb.stab.locking, sb.plot.what) == ("gimpm", 0.37, false, ["p"])
         @test_throws ArgumentError save_case(joinpath(mktempdir(), "r.toml"), mkcase(; L=[1, 1], nel=[1, 1], zones=[Zone("f", Region(x -> true))]))
         old = joinpath(mktempdir(), "old_case.toml")                                       # the older case format: refused
         write(old, "bcs = [[\"roller\", \"roller\"], [\"fixed\", \"free\"]]\n[domain]\nL = [1.0, 1.0]\nnel = [1, 1]\n[material]\nphi = 30.0\n")

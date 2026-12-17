@@ -20,7 +20,7 @@
             "c" => isnothing(m.t) ? Float64[] : m.t.c, "k" => isnothing(m.t) ? Float64[] : m.t.k,
             "bcs" => Float64.(pb.mesh.s.bcs.status), "N" => basis.N,
             "periods" => string([(p.duration, p.inertia, p.plastic, p.loading) for p ∈ S.periods], S.load_steps),
-            "options" => string((o.basis, o.stab, (; dirichlet=case_physics(case).bcs), case_physics(case).laws, o.dtype)))
+            "options" => string((o.basis, o.stab, (; dirichlet=case_physics(case).bcs), (; plastic=EP.laws(m).plastic, elastic=EP.laws(m).elastic), o.dtype)))
     end
     # (problem, is the point order meaningful): the collision's disks may come in any order
     cases = [

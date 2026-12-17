@@ -14,20 +14,18 @@ end
 
 The explicit solver's first time step for a case, as `get_dt` computes it at rest: `0.5 h / c`,
 with `c` the largest elastic P-wave speed `√((K + 4G/3)/ρ)` over the zones holding points
-(`ρ = (1 − n₀)ρ₀`; improved Hencky's tangent bulk modulus `K/n₀` at zero strain) and `h` the smallest
+(`ρ = (1 − n₀)ρ₀`, from the case's continuum, `continuum_constants`; improved Hencky's tangent bulk modulus `K/n₀` at zero strain) and `h` the smallest
 cell size over the axes.
 `(Inf, 0.0)` without points.
 """
 function estimate_dt(s::Case; zone=case_zones(s))
     used = filter(>(0), unique(zone))
     isempty(used) && return (Inf, 0.0)
-    ph      = case_physics(s)
-    elastic = ph.laws.elastic
+    law, z = continuum_constants(EasyDraw.case_continuum(s; catalog=get_case_catalog()))
     function speed(k)
-        p(x) = get(get(ph.properties, s.layout.zones[k].name, (;)), x, getfield(ph.material, x))
-        K, G = get_elastic_moduli(p(:E), p(:nu))
-        Kt   = elastic == "improved_hencky" ? K/p(:n0) : K
-        return sqrt((Kt + 4G/3)/((1 - p(:n0))*p(:rho0)))
+        K, G = get_elastic_moduli(z[:E][k], z[:nu][k])
+        Kt   = law.elastic == "improved_hencky" ? K/z[:n0][k] : K
+        return sqrt((Kt + 4G/3)/((1 - z[:n0][k])*z[:rho0][k]))
     end
     c = maximum(speed, used)
     L, nel = s.layout.L, s.layout.nel
@@ -69,7 +67,7 @@ function check_case(s::Case; overrides...)
     o, h  = S.options, L ./ nel
     kinds = period_kind.(S.periods)
     if :static ∈ kinds
-        case_physics(s).laws.elastic == "hypoelastic" &&
+        continuum_constants(EasyDraw.case_continuum(s; catalog=get_case_catalog())).laws.elastic == "hypoelastic" &&
             push!(errors, "An equilibrium (dynamic relaxation) is finite strain only: material.elastic = hypoelastic is not supported.")
         o.stab.aggregate && o.basis.which ∉ ("gimpm", "smpm") &&
             push!(errors, "stab.aggregate needs a basis on a linear grid (gimpm, smpm), not $(o.basis.which).")

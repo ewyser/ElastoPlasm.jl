@@ -42,24 +42,18 @@ function discretize(C::EasyDraw.Continuum; nel, ni::Integer=2, bcs=nothing, basi
 end
 
 """
-    continuum_points(C, mesh, ni, grf) -> (PointData, laws)
+    continuum_constants(C) -> (; laws, byzone)
 
-The material points of the continuum `C` on `mesh`: the candidate points of `mpts_populate` (`ni`×`ni` per element, at
-sub-cell centres) that lie in a zone, each taking the last zone containing it (EasyDraw's `zone_at`), with its zone's
-values, and the constitutive laws, `(; plastic, elastic)`: the model's name and the elastic law. The model's
-parameters by ElastoPlasm's names (`E`, `nu`, `c0`, `cr`, `Hp`, `phi`, `sigma_t` as `sigt`), the grains' density
-`ρs` (`rho0`) and porosity `n` (`n0`), the solid's heat capacity `cs` (`cp`) and conductivity `κs` (`k`), the
-temperature `T` (by zone, when a field) and the velocity `v0`; a parameter the model does not have is
-`get_material()`'s. When `grf.status`, the cohesion is the random field about each point's zone value, bounded below
-by its residual cohesion (`property_field`, evaluated over all points at once). A zone's velocity has `D` components,
-or two (x, z) in 3D.
+What ElastoPlasm reads of the continuum `C`'s material, checked: the constitutive laws, `(; plastic, elastic)` (the
+model's name and the elastic law), and each zone's constants by ElastoPlasm's names, `byzone[k][i]` for zone `i`: the
+model's parameters (`E`, `nu`, `c0`, `cr`, `Hp`, `phi`, `sigma_t` as `sigt`; one the model does not have
+`get_material()`'s), the grains' density `ρs` (`rho0`) and porosity `n` (`n0`), the solid's heat capacity `cs` (`cp`)
+and conductivity `κs` (`k`), the temperature (`T`). Read by `continuum_points` and `estimate_dt`.
 
 # Throws
-- `ArgumentError`: zones of different models; a model or law ElastoPlasm does not have (`get_constitutive_laws()`); a
-  parameter it does not implement set (`phi_drop`, `soft_start`, `soft_end`, `psi`, the solid's thermal expansion
-  `β`, plastic work to heat `χ`, a freezing curve); a temperature not by zone; a body that does not deform.
+See `continuum_points`.
 """
-function continuum_points(C::EasyDraw.Continuum, mesh::Mesh{T1,T2,D}, ni::Integer, grf::NamedTuple) where {T1,T2,D}
+function continuum_constants(C::EasyDraw.Continuum)
     zones = C.space.zones
     sk    = C.material.skeleton
     (isnothing(sk) || !sk.deforming || isnothing(sk.mechanical)) &&
@@ -94,7 +88,26 @@ function continuum_points(C::EasyDraw.Continuum, mesh::Mesh{T1,T2,D}, ni::Intege
     T = C.fields.T
     isnothing(T) || T isa EasyDraw.ByZone || throw(ArgumentError("fields.T0: ElastoPlasm takes a temperature by zone"))
     byzone[:T]    = isnothing(T) ? fill(m.T, length(zones)) : EasyDraw.zone_values(T, zones, "T0")
+    return (; laws, byzone)
+end
 
+"""
+    continuum_points(C, mesh, ni, grf) -> (PointData, laws)
+
+The material points of the continuum `C` on `mesh`: the candidate points of `mpts_populate` (`ni`×`ni` per element, at
+sub-cell centres) that lie in a zone, each taking the last zone containing it (EasyDraw's `zone_at`), with its zone's
+values (`continuum_constants`) and the velocity `v0`, and the constitutive laws, `(; plastic, elastic)`. When `grf.status`, the cohesion is the random field about each point's zone value, bounded below
+by its residual cohesion (`property_field`, evaluated over all points at once). A zone's velocity has `D` components,
+or two (x, z) in 3D.
+
+# Throws
+- `ArgumentError`: zones of different models; a model or law ElastoPlasm does not have (`get_constitutive_laws()`); a
+  parameter it does not implement set (`phi_drop`, `soft_start`, `soft_end`, `psi`, the solid's thermal expansion
+  `β`, plastic work to heat `χ`, a freezing curve); a temperature not by zone; a body that does not deform.
+"""
+function continuum_points(C::EasyDraw.Continuum, mesh::Mesh{T1,T2,D}, ni::Integer, grf::NamedTuple) where {T1,T2,D}
+    zones = C.space.zones
+    laws, byzone = continuum_constants(C)
     cand = mpts_populate(mesh.prprt; ni)
     zone = [zone_at(zones, view(cand, :, p)) for p ∈ axes(cand, 2)]          # EasyDraw's rule, as the window's
     keep = zone .> 0
