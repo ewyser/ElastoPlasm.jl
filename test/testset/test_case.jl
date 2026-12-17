@@ -109,6 +109,7 @@
             @test solve!(D, S).period == D.period                                        # nothing left to solve
         end
         @test EP.period_kind.(sequence(mixed).periods) == [:static, :dynamic] && sequence(mixed).load_steps[1] == 2
+        @test EP.period_kind.(sequence(slump_static()).periods) == [:static, :dynamic]          # the example of it
         P = EP.EasyDraw.Period
         @test EP.period_kind(P()) == :static && EP.period_kind(P(; duration=1.0, inertia=true)) == :dynamic
         @test EP.period_kind(P(; duration=1.0, evolves=(:T,))) == :thermal

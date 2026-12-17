@@ -1,4 +1,4 @@
-export slump
+export slump, slump_static
 
 """
     slump(nel=nothing; width=nothing, folder=nothing, kwargs...) -> Case
@@ -19,4 +19,22 @@ solve!(file)
 """
 function slump(nel=nothing; kwargs...)
     return load_example("slump", nel; kwargs...)
+end
+
+"""
+    slump_static(nel=nothing; width=nothing, folder=nothing, kwargs...) -> Case
+
+The slump of [`slump`](@ref) loaded quasi-statically, then flowing: read from its case file
+(`example_file("slump_static")`), the same body and options, its periods an elastic equilibrium in 10 load steps (dynamic
+relaxation, gravity in full) then 5 s of dynamic plastic flow (explicit). On its smooth base the equilibrium has
+spread the slope by up to 1.4 m, where the slump's explicit loading, 10 s with gravity ramped, is still moving
+(0.29 m/s at 10 s).
+
+```julia
+file = setup(slump_static())
+solve!(file)
+```
+"""
+function slump_static(nel=nothing; kwargs...)
+    return load_example("slump_static", nel; kwargs...)
 end

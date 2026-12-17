@@ -44,6 +44,16 @@ catalog has no `evolves` key; `sequence(periods)` in code takes one). See the di
   not `get_default()`'s 0; a `stab` given merges over it field by field): the user's choice once non-local
   regularization was dropped, see "Capped Drucker–Prager and viscoplasticity on the slump" in
   `planned-improvements.md`. `slump(; cli()...)` keeps it (`cli()` returns only what is chosen).
+- `slump_static(nel)` (Phase 4 step 6, route 1): the slump loaded quasi-statically then flowing, its own case file
+  (`cases/slump_static/`, the slump's but for its periods and folder): an elastic equilibrium in 10 load steps (dynamic
+  relaxation, gravity in full), then 5 s of dynamic plastic flow (explicit). At 40 × 10 (`-t 1`): loading 22 s
+  (~2,200–2,500 iterations per load step) against 13 s for the slump's 10 s explicit loading; at the end the slope's
+  upper face is at x = 29.0 m against 28.0 m and the top-1% plastic strain 1.24 against 1.33 (figure
+  `dump/route1/route1.png`). The difference is the loading: on the slump's smooth (roller) base the equilibrium spreads
+  the slope (up to 1.4 m at the toe) and leaves a horizontal stress of only ~0.07 ρgd in the column (the resultant
+  across a section is held by the thin base layer alone), while the explicit loading is still moving at 10 s (0.29 m/s;
+  the horizontal force across x ≈ 5 m falls from 211 to 43 kN/m over 30 s more), so its pressure near K0 (14% above the
+  equilibrium's) is a transient.
 - `collapse(nel)`: a dry granular Drucker–Prager block `[0, 0.2] × [0, 0.1]` m released under gravity in a
   0.92 × 0.22 m domain, as MaterialPointSolver.jl's `2d_collapse.jl` reference
   (`LandslideSIM/Archive_MaterialPointSolver.jl_paper`): domain, block and material (`ρ0`, `E`, `ν`, `ϕ`,
