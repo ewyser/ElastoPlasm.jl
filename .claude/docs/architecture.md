@@ -251,7 +251,8 @@ commit to be the *only* behavior change from this refactor; not a regression.
   converged `ϵpII` (with `ϵpII[2] ← ϵpII[1]`, as the explicit path seeds it) first;
   `G` sets the final gravity. On the §4.3 von Mises collapse (2² MPs/cell, 10 load steps) the
   run-out is 5.74 m against the paper's ~5.6–5.8 m (Fig 17a), **reading the paper's `ρ_y` as a
-  Lode radius** (`√(2J₂) = ρ_y`, i.e. this repo's `κ = c₀ = ρ_y`), not the `√J₂ = ρ_y` Eq 49
+  Lode radius** (`√(2J₂) = ρ_y`; since Phase 4 step 5 `c0` is a √J₂ strength, `κ = √2·c₀`, so the block's
+  file writes `c0 = ρ_y/√2 = 14.14 kPa`, the same radius bit for bit), not the `√J₂ = ρ_y` Eq 49
   prints: with `√J₂` the block barely slumps (2.2 m), since a smooth-base heap can stand up to
   `H = 4c_u/γ`, which is then exactly the 8 m block height. Convergence is far slower than
   the paper's (1.2M iterations; one load step hits the 1e6 cap), and the cause is identified as

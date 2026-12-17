@@ -50,8 +50,8 @@ catalog has no `evolves` key; `sequence(periods)` in code takes one). See the di
   `c0 = cr = 0`) match it; `:fixed` (no-slip) base, needed for the material to pile up. **Not to be confused with
   `column`**, the elastic self-weight column convergence test (`test_column.jl`); see
   `.claude/bug/fixed/test-collapse-renamed-and-fixed.md`.
-- `block(nel)`: the 8 × 8 m self-weight block of Sutcliffe et al. (2026) §4.3 (von Mises `c0 = 20 kPa` Lode
-  reading, smooth base, GIMP, 64 × 36 cells, h = 0.25 m, in its file). Its one period is an equilibrium (dynamic relaxation),
+- `block(nel)`: the 8 × 8 m self-weight block of Sutcliffe et al. (2026) §4.3 (von Mises, the paper's
+  `ρ_y = 20 kPa` read as a Lode radius, `√(2J₂) ≤ 20 kPa`, so `c0 = 20/√2 = 14.14 kPa` in the shared √J₂ meaning, smooth base, GIMP, 64 × 36 cells, h = 0.25 m, in its file). Its one period is an equilibrium (dynamic relaxation),
   elastic, `g = 9.81`; elastic, the base pressure is 37.7 kPa (~16 s). The paper's `G = 10` is not expressible until
   ElastoPlasm reads `evolution.G` (internally, `elastoquasistatic!(mpts, mesh, basis, time, solver; lstps, G, plastic)`).
 - `column(nel, ν, E, ρ0, l0)`, still a function: one `Block` up to `l0` in a `1.25 l0` domain one element wide,

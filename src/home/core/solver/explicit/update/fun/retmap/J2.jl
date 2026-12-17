@@ -10,6 +10,12 @@ end
     ξn,n = _yield_normal(ξ)
     return ξn-κ,n
 end
+# the yield radius in ‖ξ‖ = √(2J₂) at the hardening variable `γ`: the cohesion `c = max(cᵣ, c₀ + Hp·γ)` is a strength in
+# √J₂ (the shared description's meaning of `c0`, `cr`, `Hp`), so the radius is √2·c; until Phase 4 step 5 it was `c`
+# (the Lode reading, `√(2J₂) ≤ c`)
+@inline function vm_radius(cmp::AbstractConstitutiveModel,γ::T2) where {T2}
+    return sqrt(T2(2.0))*max(cmp.cᵣ,cmp.c₀+cmp.Hp*γ)
+end
 
 """
     _vonmises_return_map(σ::AbstractStress, ϵpII::MVector{2,T2}, cmp, Hv, ftol, ηmax) -> (Δλ, dev)
@@ -25,11 +31,12 @@ convention); `ϵpII[2]` itself is never written here.
 
 `Hv = η_vp/Δt` [Pa] is the Perzyna viscoplastic regularization of Popov et al. (2025, Eqs 11-12), integrated by
 backward Euler: the return solves `f(σ) − Hv·Δλ = 0`, so the stress stays `Hv·Δλ` outside the yield surface (the
-overstress), `Δλ = f/(2Gc + Hv)` for perfect plasticity. `f` is measured as `‖ξ‖ = √(2J₂)` here, so `Hv` is √2 times
+overstress), `Δλ = f/(2Gc + Hv)` for perfect plasticity. The yield function is `f = ‖ξ‖ − √2·c` (`vm_radius`: `√J₂ ≤ c`,
+the cohesion read as a √J₂ strength); `f` is measured as `‖ξ‖ = √(2J₂)` here, so `Hv` is √2 times
 the one of a yield function in `√J₂` (DP.jl's). `Hv = 0`: rate-independent, the same arithmetic as without it.
 """
 @inline function _vonmises_return_map(σ::AbstractStress{T2},ϵpII::MVector{2,T2},cmp::AbstractConstitutiveModel,Hv::T2,ftol::T2,ηmax::Int) where {T2}
-    κ     = max(cmp.cᵣ,cmp.c₀+cmp.Hp*ϵpII[2])
+    κ     = vm_radius(cmp,ϵpII[2])
     dev   = σ.dev
     f,n   = yield_J2(dev,κ)
     Δλacc = T2(0.0)
@@ -40,7 +47,7 @@ the one of a yield function in `√J₂` (DP.jl's). `Hv = 0`: rate-independent, 
             dev    = dev .- (T2(2.0)*cmp.Gc*Δλ) .* n
             γ0    += Δλ
             Δλacc += Δλ
-            κ      = max(cmp.cᵣ,cmp.c₀+cmp.Hp*γ0)
+            κ      = vm_radius(cmp,γ0)
             f,n    = yield_J2(dev,κ)
             f     -= Hv*Δλacc   # viscoplastic overstress
             ηit   += 1

@@ -44,8 +44,10 @@ angle, since the yield surface does not depend on the pressure.
 
 # Fields
 - `Gc::T2`, `Kc::T2`: the shear and bulk moduli [Pa].
-- `Hp::T2`: the softening modulus [Pa]: the yield radius is `κ = max(cᵣ, c₀ + Hp·ϵpII)`.
-- `c₀::T2`, `cᵣ::T2`: the initial and residual yield radius [Pa], read as a Lode radius, `√(2J₂) = κ`.
+- `Hp::T2`: the softening modulus [Pa]: the cohesion is `c = max(cᵣ, c₀ + Hp·ϵpII)`.
+- `c₀::T2`, `cᵣ::T2`: the initial and residual cohesion [Pa], a √J₂ strength (`√J₂ ≤ c`, the shared description's
+  meaning), so the yield radius is `√(2J₂) = κ = √2·c` (`vm_radius`). Until Phase 4 step 5 they were the radius itself
+  (the Lode reading).
 
 `T2` is the float type, `D` the dimension.
 

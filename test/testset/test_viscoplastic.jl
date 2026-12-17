@@ -7,13 +7,13 @@
     @testset "von Mises" begin
         c   = block([16, 9]; plot=(; status=false))
         cmp = discretize(c).mpts.s.cmp[1]
-        τ   = EP.KirchhoffStress(-1.0e4, EP.SVector(4.0e4, -1.0e4, -3.0e4, 0.0, 0.0, 2.0e4))   # beyond κ = c₀
+        τ   = EP.KirchhoffStress(-1.0e4, EP.SVector(4.0e4, -1.0e4, -3.0e4, 0.0, 0.0, 2.0e4))   # beyond κ = √2·c₀
         n0  = EP._yield_normal(τ.dev)[1]
         Δλ, dev = EP._vonmises_return_map(τ, EP.MVector(0.0, 0.0), cmp, Hv, 1e-9, 20)
-        @test EP._yield_normal(dev)[1] - cmp.c₀ ≈ Hv * Δλ                    # the overstress
-        @test Δλ ≈ (n0 - cmp.c₀) / (2cmp.Gc + Hv)                            # perfect plasticity: closed form
+        @test EP._yield_normal(dev)[1] - √2 * cmp.c₀ ≈ Hv * Δλ                    # the overstress
+        @test Δλ ≈ (n0 - √2 * cmp.c₀) / (2cmp.Gc + Hv)                            # perfect plasticity: closed form
         Δλ0, dev0 = EP._vonmises_return_map(τ, EP.MVector(0.0, 0.0), cmp, 0.0, 1e-9, 20)
-        @test EP._yield_normal(dev0)[1] ≈ cmp.c₀ && Δλ0 > Δλ                 # rate-independent limit
+        @test EP._yield_normal(dev0)[1] ≈ √2 * cmp.c₀ && Δλ0 > Δλ                 # rate-independent limit
     end
     @testset "Drucker–Prager" begin
         c   = collapse([16, 8]; plot=(; status=false))
