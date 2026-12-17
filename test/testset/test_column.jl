@@ -38,7 +38,7 @@ function compute_column_error(jld2, l0, solver)
     z0    = getindex.(initial.mpts.x, idx)
 
     # Run simulation
-    solve!(jld2)                                   # its periods: the workflow `solver` names
+    solve!(jld2)                                   # its period, an equilibrium
 
     # Reload to get final state
     let problem = load_run(jld2).discretum
@@ -77,7 +77,7 @@ function run_column_convergence_tests(solver, fwrk)
             basis    = merge(get_default().basis, (; which = "gimpm", trsfr = fwrk.trsfr, C_pf = fwrk.C_pf))
             stab     = merge(get_default().stab, (; locking = fwrk.locking, damping = fwrk.damping, musl = fwrk.musl))
             c   = column(nel, 0.0, 1.0e4, 80.0, l0; folder = "test/column", material=material, basis=basis, stab=stab)
-            copy!(c.settings.sequence, ElastoPlasm.run_periods(merge(ElastoPlasm.period_run(c), (; workflow=solver, lstps=10))))
+            copy!(c.settings.sequence, [static_period(; load_steps=10)])                    # one equilibrium
             sim = setup(c)
 
             initial = load_run_setup(sim)
@@ -122,7 +122,7 @@ fwrks = [
     ),
 ]
 
-solver = "elastoquasistatic!"                       # a workflow name: the column's period (run_periods)
+solver = "elastoquasistatic!"                       # the column's period, an equilibrium (a label in the figure)
 
 for fwrk in fwrks
     @info "Running convergence tests for workflow: $solver"

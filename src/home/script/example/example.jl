@@ -12,13 +12,13 @@ function example_file(name::AbstractString)
 end
 
 """
-    load_example(name, nel=nothing; width=nothing, folder=nothing, workflow=nothing, kwargs...) -> Case
+    load_example(name, nel=nothing; width=nothing, folder=nothing, periods=nothing, kwargs...) -> Case
 
 The example `name` read from its case file ([`example_file`](@ref)), with changes:
 
 - `nel`: another grid (cells per axis); the geometry stays the file's. Three entries make a 2D example 3D,
   extruded along y over `width` [m] (its x–z shapes extend along y).
-- `folder`, `workflow`: the run settings of these names.
+- `folder`: the run's folder; `periods`: other periods (`static_period`, `dynamic_period`).
 - `kwargs`: solver options (`get_default()`'s sections, e.g. `cli()...`), merged over the file's field by field (a
   value that is not a section, such as a list, replaces it); `bcs` sets the sides.
 
@@ -26,7 +26,7 @@ The example `name` read from its case file ([`example_file`](@ref)), with change
 - `ArgumentError`: when `nel` has three entries for a 2D example and no `width` is given, or another number of
   entries than the domain has.
 """
-function load_example(name::AbstractString, nel=nothing; width=nothing, folder=nothing, workflow=nothing, kwargs...)
+function load_example(name::AbstractString, nel=nothing; width=nothing, folder=nothing, periods=nothing, kwargs...)
     case = load_case(example_file(name))
     l, s = case.layout, case.settings
     L = l.L
@@ -50,7 +50,7 @@ function load_example(name::AbstractString, nel=nothing; width=nothing, folder=n
     case_options(options)                                    # checked: an unknown option errors here
     run = copy(s.run)
     isnothing(folder) || (run["folder"] = folder)
-    sequence = isnothing(workflow) ? s.sequence : run_periods(merge(period_run(case), (; workflow)))   # another workflow's periods
+    sequence = isnothing(periods) ? s.sequence : [Dict{String,Any}(p) for p ∈ periods]
     settings = EasyDraw.Settings(; zones=s.zones, defaults=s.defaults, sides, options, run, groups=s.groups,
                                    group_values=s.group_values, sequence)
     return Case(layout, settings)

@@ -16,12 +16,13 @@
         @test consts(s).byzone[:c0] == [1.0e3] && consts(s).byzone[:E] == [get_material().E] && case_physics(s).bcs == [:fixed :fixed; :fixed :free] && !haskey(s.settings.options, "bcs")
         @test (consts(s).laws, case_physics(s).grf) == (get_default().material, get_default().grf)                # the physics: defaults
         @test EP.period_kind.(sequence(s).periods) == [:dynamic, :dynamic]                  # the default run: two periods
-        q = mkcase(; L=[4, 1, 2], nel=[4, 2, 2], run=(; workflow="elastoquasistatic!"))
+        q = mkcase(; L=[4, 1, 2], nel=[4, 2, 2], periods=[static_period()])
         @test (q.layout.L, q.layout.nel) == ([4.0, 1.0, 2.0], [4, 2, 2]) && EP.period_kind.(sequence(q).periods) == [:static]
         @test case_physics(q).bcs == fill(:roller, 3, 2)
         @test_throws ArgumentError mkcase(; L=[1, 1], nel=[1, 1], material=(; Ee=1.0))
         @test_throws ArgumentError mkcase(; L=[1, 1], nel=[1, 1], solver=(; basis=(; whch="x")))
-        @test_throws ArgumentError mkcase(; L=[1, 1], nel=[1, 1], run=(; workflow="x"))
+        @test_throws ArgumentError mkcase(; L=[1, 1], nel=[1, 1], run=(; workflow="x"))                     # older run settings: refused
+        @test_throws ArgumentError dynamic_period(10.0; ramp=20.0)                                    # a ramp: at most its period
         @test_throws ArgumentError mkcase(; L=[1, 1], nel=[1, 1], bcs=[:fixed :glued; :free :free])
         @test_throws ArgumentError mkcase(; L=[1, 1, 1, 1], nel=[1, 1, 1, 1])                    # 2D or 3D
         z = [Zone("z", Block([0, 0], [1, 1]))]
@@ -35,7 +36,7 @@
     @testset "a case reads its layout and settings" begin
         s = mkcase(; L=[4, 2], nel=[4, 2], zones=[Zone("a", Block([0, 0], [4, 1]))], properties=Dict("a" => (; E=5e6)),
                    material=(; c0=1.0e3), thermal=true, bcs=[:roller :roller; :fixed :free], solver=(; basis=(; which="gimpm")),
-                   run=(; te=1.0))
+                   periods=[dynamic_period(1.0; ramp=1.0), dynamic_period(5.0; plastic=true)])
         l, t = s.layout, s.settings
         @test fieldnames(typeof(l.zones[1])) == (:name, :shape) && consts(s).byzone[:E] == [5e6]   # geometry; values by name
         @test t.sides == Dict("bottom" => "fixed", "top" => "free")                         # a roller side: not written
@@ -57,7 +58,7 @@
     end
     @testset "a solver solves a case" begin
         s = mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2]))], properties=Dict("a" => (; E=5e6)),
-                   solver=(; material=(; plastic="VM"), stab=(; damping=0.2), plot=(; status=false)), run=(; te=1.0))
+                   solver=(; material=(; plastic="VM"), stab=(; damping=0.2), plot=(; status=false)), periods=[dynamic_period(1.0; ramp=1.0), dynamic_period(5.0; plastic=true)])
         @test consts(s).laws == (; plastic="VM", elastic=get_default().material.elastic)
         @test fieldnames(Case) == (:layout, :settings)                                     # EasyDraw's: the values read by case_continuum
         a = sequence(s)                                                                      # its numerics: from the settings
@@ -80,7 +81,7 @@
     end
     @testset "discretize: a continuum made discrete, a problem's parts" begin
         s = mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2])), Zone("b", Ball([4, 2], 1.0))],
-                   properties=Dict("b" => (; E=5e6, v=[1.0, 0.0])), bcs=[:roller :roller; :fixed :free], run=(; te=1.0))
+                   properties=Dict("b" => (; E=5e6, v=[1.0, 0.0])), bcs=[:roller :roller; :fixed :free], periods=[dynamic_period(1.0; ramp=1.0), dynamic_period(5.0; plastic=true)])
         C = case_continuum(s; catalog=EP.get_case_catalog())
         d = discretize(C; nel=[8, 4], ni=2, bcs=case_physics(s).bcs)
         p = discretize(s)                                                                    # read from the case
@@ -97,13 +98,10 @@
     @testset "solve!: a case's periods" begin
         arrays(p) = (p.mpts.x, p.mpts.s.v, p.mpts.s.ϵpII, getfield.(p.mpts.s.σᵢ, :dev), p.mesh.s.v)
         block(; kw...) = mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2]))], kw...)
-        static(n)  = Dict{String,Any}("evolution" => Dict{String,Any}("analysis" => "static", "elastic" => true),
-                                      "sequence" => Dict{String,Any}("load_steps" => n))
-        dynamic(t) = Dict{String,Any}("evolution" => Dict{String,Any}("analysis" => "dynamic", "duration" => t, "elastic" => false))
-        mixed = block(; run=(; folder=joinpath(mktempdir(), "mixed")))
-        copy!(mixed.settings.sequence, [static(2), dynamic(0.1)])                        # an equilibrium, then plastic flow
-        for c ∈ (block(; run=(; te=0.2, tg=0.1, tep=0.1, folder=joinpath(mktempdir(), "dyn"))),
-                 block(; run=(; workflow="elastoquasistatic!", lstps=2, folder=joinpath(mktempdir(), "eq"))), mixed)
+        mixed = block(; periods=[static_period(; load_steps=2), dynamic_period(0.1; plastic=true)],   # an equilibrium, then plastic flow
+                      run=(; folder=joinpath(mktempdir(), "mixed")))
+        for c ∈ (block(; periods=[dynamic_period(0.2; ramp=0.1), dynamic_period(0.1; plastic=true)], run=(; folder=joinpath(mktempdir(), "dyn"))),
+                 block(; periods=[static_period(; load_steps=2)], run=(; folder=joinpath(mktempdir(), "eq"))), mixed)
             D, S = discretize(c), sequence(c)
             @test solve!(D, S) === D && D.period == length(S.periods)
             @test D.t == sum(something(p.duration, 0.0) for p ∈ S.periods)              # an equilibrium takes no time
@@ -147,10 +145,10 @@
                           Zone("boulder", Ball([10, 4], 1.0)), Zone("lens", Polygon([[[2, 2], [8, 2], [8, 5], [2, 5]], [[4, 3], [5, 3], [5, 4]]]))],
                    properties=Dict("rock" => (; E=5e7, phi=30.0*π/180), "boulder" => (; rho0=3000.0, v=[0.0, 0.0, -1.0])),
                    material=(; c0=1.0e4, phi=25.0*π/180), solver=(; basis=(; which="gimpm", C_pf=0.37), stab=(; locking=false),
-                   plot=(; what=["p"])), run=(; folder="x/y", te=1.0, workflow="elastodynamic!"))
+                   plot=(; what=["p"])), periods=[dynamic_period(1.0; ramp=1.0)], run=(; folder="x/y"))
         back = load_case(save_case(joinpath(mktempdir(), "p.toml"), s))
-        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, EP.period_run(back), consts(back).byzone) ==
-              (s.layout.L, s.layout.nel, s.layout.ni, case_physics(s).bcs, case_physics(s).thermal, EP.period_run(s), consts(s).byzone)
+        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, back.settings.sequence, consts(back).byzone) ==
+              (s.layout.L, s.layout.nel, s.layout.ni, case_physics(s).bcs, case_physics(s).thermal, s.settings.sequence, consts(s).byzone)
         z, z0 = back.layout.zones, s.layout.zones
         @test [z.name for z ∈ z] == ["soil", "rock", "boulder", "lens"] && z[3].shape.radius == 1.0 && back.settings.zones["boulder"]["fields.v0"] == [0.0, 0.0, -1.0]
         @test z[4].shape.sizes == [4, 3] && z[4].shape.vertices == z0[4].shape.vertices      # several outlines
@@ -190,11 +188,10 @@
         hidden = mkcase(; L=[20, 10], nel=[20, 10], zones=reverse(s.layout.zones))
         @test length(check_case(hidden).warnings) == 1                                          # rock covered by soil
         checks = check_case                                                                 # how its periods are solved
-        @test length(checks(layered(; solver=(; material=(; elastic="hypoelastic")), run=(; workflow="elastoquasistatic!"))).errors) == 1
+        @test length(checks(layered(; solver=(; material=(; elastic="hypoelastic")), periods=[static_period()])).errors) == 1
         @test length(checks(layered(; solver=(; dtype=(; precision="32-bit precision (or single precision)"), basis=(; which="gimpm")))).warnings) == 1
-        @test isempty(checks(layered(; run=(; tg=20.0))).warnings)                         # a case's ramp: at most its period
-        @test length(checks(mkcase(; L=[20, 10], nel=[10, 10], zones=s.layout.zones, run=(; workflow="elastoquasistatic!"))).warnings) == 1
-        @test any(contains("load steps"), checks(layered(; run=(; workflow="elastoquasistatic!", lstps=3))).info)
+        @test length(checks(mkcase(; L=[20, 10], nel=[10, 10], zones=s.layout.zones, periods=[static_period()])).warnings) == 1
+        @test any(contains("load steps"), checks(layered(; periods=[static_period(; load_steps=3)])).info)
         @test length(check_case(layered(); basis=(; which="gimpm"), dtype=(; precision="32-bit precision (or single precision)")).warnings) == 1   # overrides
     end
     @testset "zone constants, boundaries and options reach the problem" begin
@@ -229,7 +226,7 @@
     @testset "run: set up, saved, loaded, solved" begin
         dir = joinpath(mktempdir(), "mycase")
         c = mkcase(; L=[4, 2], nel=[4, 2], zones=[Zone("a", Block([0, 0], [4, 1]))], solver=(; plot=(; status=false)),
-                   run=(; folder=dir * "/", te=0.2, tg=0.1, tep=0.0, workflow="elastodynamic!"))
+                   periods=[dynamic_period(0.2; ramp=0.1)], run=(; folder=dir * "/"))
         r = Run(discretize(c), sequence(c); folder=EP.case_folder(c))
         @test r.folder == dir && !isdir(dir) && fieldnames(Run) == (:discretum, :sequence, :folder)   # built, nothing written
         @test Run(r.discretum, r.sequence; folder="a/b").folder == joinpath(EP.self.sys.dump, "a", "b")   # a name: under dump/
@@ -265,7 +262,7 @@
     end
     @testset "a short 3D run" begin
         s = mkcase(; L=[20, 4, 10], nel=[20, 4, 10], zones=[Zone("soil", Block([0, 0], [20, 6]))],
-                   solver=(; plot=(; status=false)), run=(; folder="test/case_run", te=0.2, tg=0.1, tep=0.0, workflow="elastodynamic!"))
+                   solver=(; plot=(; status=false)), periods=[dynamic_period(0.2; ramp=0.1)], run=(; folder="test/case_run"))
         @test isfile(solve!(setup(s)))                                                      # 3D, its own times
     end
 end

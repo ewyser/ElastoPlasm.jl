@@ -1,7 +1,7 @@
 export collapse
 
 """
-    collapse(nel=nothing; folder=nothing, workflow=nothing, kwargs...) -> Case
+    collapse(nel=nothing; folder=nothing, periods=nothing, kwargs...) -> Case
 
 A dry granular Drucker–Prager block `[0, 0.2] × [0, 0.1]` m released under gravity in a 0.92 × 0.22 m domain, as
 MaterialPointSolver.jl's `2d_collapse.jl` reference (LandslideSIM): its domain, block and material (`ρ0 = 2650`,

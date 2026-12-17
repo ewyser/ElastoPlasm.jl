@@ -1,11 +1,11 @@
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 # What ElastoPlasm reads from a case (EasyDraw's `Case`: a layout with its settings): its tables (the material, the zone
-# properties, the run settings, the boundary kinds, the workflows), its physics (`case_physics`), its settings written
-# in ElastoPlasm's terms (`case_settings`), and the material points a problem starts from (`PointData`)
+# properties, the run settings, the boundary kinds, the periods), its sides and random field (`case_physics`), its settings
+# written in ElastoPlasm's terms (`case_settings`, `static_period`, `dynamic_period`), and the material points a problem starts from (`PointData`)
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 export AbstractShape, Polygon, Block, Ball, Region, Zone, Layout, Settings, load_layout, load_settings, save_settings,
-       Case, save_case, load_case, case_settings, case_physics, PointData, get_material, inpolygon
+       Case, save_case, load_case, case_settings, case_physics, static_period, dynamic_period, PointData, get_material, inpolygon
 
 """
     get_material() -> NamedTuple
@@ -60,7 +60,7 @@ end
 
 What ElastoPlasm reads of the shared description's options in a case's `options`: `laws`, `(; plastic, elastic)` as
 far as set (`material.mechanical.model`, `material.mechanical.law`), and `thermal`, whether `fields.T` is `"on"`.
-`material.mechanical.behaviour` is read but not used yet (the workflow says which stages are plastic).
+`material.mechanical.behaviour` is read but not used yet (each period says whether it is plastic).
 
 # Throws
 - `ArgumentError`: an option of the shared parts it does not read (water, ice, freezing, …; ElastoPlasm's older
@@ -105,10 +105,42 @@ function shared_values(values)
     isempty(unknown) || throw(ArgumentError("unknown material constants $(unknown); known: $(keys(table))"))
     return Dict{String,Any}(getfield(table, Symbol(k)) => v for (k, v) ∈ pairs(values))
 end
-# the default run settings of a case: output folder under dump/, and the periods' vocabulary in code (`run_periods`):
-# times [s] (elastic stage, gravity ramp, plastic stage), workflow (`get_workflows()`), load steps of an equilibrium
+# the default run settings of a case: the folder of its output, under dump/
 function get_run()
-    return (; folder="problem", te=10.0, tg=10.0, tep=5.0, workflow="elastodynamic! + elastoplastic!", lstps=10)
+    return (; folder="problem")
+end
+# the load steps of an equilibrium, when a period does not give them
+function get_load_steps()
+    return 10
+end
+
+"""
+    static_period(; load_steps=get_load_steps(), plastic=false) -> Dict
+    dynamic_period(duration; plastic=false, ramp=0.0) -> Dict
+
+A period of a case written in code (`case_settings(; periods=[…])`), as the settings' `sequence` holds it (an entry of
+EasyDraw's shared description, `[[evolution.period]]` with `[[sequence.period]]` in a file): an equilibrium, solved by
+dynamic relaxation in `load_steps` load steps; or `duration` [s] of dynamic motion (explicit), the gravity ramped over
+its first `ramp` seconds (none when 0; a ramp only on the first period). Each is elastic unless `plastic`.
+
+```julia
+case_settings(; periods=[static_period(), dynamic_period(5.0; plastic=true)])   # loaded, then flowing
+```
+"""
+function static_period(; load_steps::Integer=get_load_steps(), plastic::Bool=false)
+    load_steps ≥ 1 || throw(ArgumentError("load_steps must be ≥ 1"))
+    return Dict{String,Any}("evolution" => Dict{String,Any}("analysis" => "static", "elastic" => !plastic),
+                            "sequence" => Dict{String,Any}("load_steps" => Int(load_steps)))
+end
+function dynamic_period(duration::Real; plastic::Bool=false, ramp::Real=0.0)
+    duration > 0 && 0 ≤ ramp ≤ duration || throw(ArgumentError("a period's duration must be > 0, its ramp in [0, duration]"))
+    e = Dict{String,Any}("analysis" => "dynamic", "duration" => Float64(duration), "elastic" => !plastic)
+    ramp > 0 && (e["ramp"] = Float64(ramp))
+    return Dict{String,Any}("evolution" => e)
+end
+# the periods of a case written in code that sets none: 10 s elastic, the gravity ramped over them, then 5 s plastic
+function get_periods()
+    return [dynamic_period(10.0; ramp=10.0), dynamic_period(5.0; plastic=true)]
 end
 # the boundary condition a side may have
 function get_boundary_kinds()
@@ -119,7 +151,7 @@ end
 # `check_zones`
 
 """
-    case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal=false, run=(;)) -> Settings
+    case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal=false, periods=get_periods(), run=(;)) -> Settings
 
 A case's settings written in ElastoPlasm's terms, for `Case(layout, case_settings(; …))` (EasyDraw's `Case`: the
 layout is the geometry, these are its values):
@@ -133,13 +165,15 @@ layout is the geometry, these are its values):
   file form (`option_labels`); the laws `material = (; elastic, plastic)` in the shared keys (`law_options`:
   `material.mechanical.law`, `.model`, with `behaviour = "plastic"`);
 - `thermal`: the thermal phase, the shared option `fields.T = "on"`;
-- `run`: the run settings, every `get_run()` one (`case_run`): the `folder` the settings' `run`, the others the
-  periods they amount to (the settings' `sequence`, `run_periods`).
+- `periods`: the periods (`static_period`, `dynamic_period`), the settings' `sequence`; by default 10 s elastic, the
+  gravity ramped over them, then 5 s plastic (`get_periods()`);
+- `run`: the run settings, `(; folder)` (`case_run`).
 
 # Throws
 - `ArgumentError`: for an unknown or invalid option or run setting, or a `bcs` that is not 2×2 or 3×2.
 """
-function case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal::Bool=false, run=(;))
+function case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal::Bool=false,
+                       periods::AbstractVector=get_periods(), run=(;))
     s = named_tuple(solver)
     if haskey(s, :bcs)                                       # boundary conditions passed with the solver options
         isnothing(bcs) && (bcs = s.bcs.dirichlet)
@@ -155,7 +189,7 @@ function case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;
     case_options(options)                                    # checked: an unknown option errors here, not at setup
     r = case_run(run)
     return EasyDraw.Settings(; zones, defaults, sides, options, run=Dict{String,Any}("folder" => r.folder),
-                               sequence=run_periods(r))
+                               sequence=[Dict{String,Any}(p) for p ∈ periods])
 end
 # the sides of a `bcs` matrix, one [lower upper] row per axis (its rows give the dimension), a roller side left out:
 # what a side not set is (`case_bcs`)
@@ -257,14 +291,10 @@ function case_options(options)
     return s
 end
 
-# the run settings of a case: its folder (the settings' `run`; when they set none, the layout's own, a file's), the
-# others `get_run()`'s (its periods are read by `sequence`); a time, workflow or load steps among its run settings is
-# refused
+# the run settings of a case: its folder (the settings' `run`; when they set none, the layout's own, a file's); its
+# periods are read by `sequence`
 function case_run(case::Case)
     run = Dict{String,Any}(case.settings.run)
-    old = [k for k ∈ ("te", "tg", "tep", "workflow", "lstps", "thermal") if haskey(run, k)]
-    isempty(old) || throw(ArgumentError("run settings $(old): ElastoPlasm's older ones; a case's times, workflow and load " *
-                                        "steps are its periods ([[evolution.period]], `run_periods`; fields.T for thermal)"))
     haskey(run, "folder") || isempty(case.layout.folder) || (run["folder"] = case.layout.folder)
     return case_run(run)
 end
@@ -274,87 +304,25 @@ function case_folder(case::Case)
 end
 
 """
-    run_periods(run) -> Vector{Dict}
-
-The periods (the settings' `sequence`, entries of EasyDraw's shared description) that run settings (`case_run`'s:
-`te`, `tg`, `tep`, `workflow`, `lstps`) amount to: an elastic dynamic period of `te` with the gravity ramped over `tg`
-(`evolution.ramp`, at most `te`) then a plastic one of `tep` (`"elastodynamic! + elastoplastic!"`; none when `tep = 0`);
-the first alone (`"elastodynamic!"`); a plastic dynamic period of `te + tep` (`"elastoplastic!"`, gravity in full); an
-equilibrium in `lstps` load steps (`sequence.load_steps`), elastic or plastic (`"elastoquasistatic!"`, `"… (plastic)"`).
-`period_run` reads them back.
-"""
-function run_periods(r)
-    dynamic(duration; elastic, ramp=0.0) = Dict{String,Any}("evolution" => Dict{String,Any}("analysis" => "dynamic",
-        "duration" => Float64(duration), "elastic" => elastic, (ramp > 0 ? ("ramp" => Float64(ramp),) : ())...))
-    w = r.workflow
-    if quasistatic(w)
-        return [Dict{String,Any}("evolution" => Dict{String,Any}("analysis" => "static", "elastic" => w == "elastoquasistatic!"),
-                                 "sequence" => Dict{String,Any}("load_steps" => r.lstps))]
-    elseif w == "elastoplastic!"
-        return [dynamic(r.te + r.tep; elastic=false)]
-    end
-    first = dynamic(r.te; elastic=true, ramp=min(r.tg, r.te))
-    return w == "elastodynamic!" || r.tep == 0 ? [first] : [first, dynamic(r.tep; elastic=false)]
-end
-
-"""
-    period_run(case) -> NamedTuple
-
-The run settings (`te`, `tg`, `tep`, `workflow`, `lstps`) a case's periods amount to (EasyDraw's `case_evolution`, read
-with `get_case_catalog()`; no period: one elastic equilibrium): the forms `run_periods` writes, the others' run
-settings `get_run()`'s. A plastic period needs `material.mechanical.behaviour = "plastic"` (ElastoPlasm's default).
-
-# Throws
-- `ArgumentError`: periods that are none of these forms (quasi-static, two equilibria, …), which ElastoPlasm does not
-  run yet.
-"""
-function period_run(case::Case)
-    catalog = get_case_catalog()
-    ps, flow, d = EasyDraw.case_evolution(case; catalog).periods, EasyDraw.case_periods(case), get_run()
-    dynamic(p) = p.inertia && !isnothing(p.duration)
-    ramp(p) = p.loading isa EasyDraw.Ramp ? p.loading.duration : 0.0
-    if length(ps) == 1 && isnothing(ps[1].duration)
-        lstps = Int(EasyDraw.period_option(flow[1], "sequence.load_steps"; catalog))
-        return (; te=d.te, tg=d.tg, tep=d.tep, workflow=ps[1].plastic ? "elastoquasistatic! (plastic)" : "elastoquasistatic!", lstps)
-    elseif length(ps) == 1 && dynamic(ps[1]) && !ps[1].plastic
-        return (; te=ps[1].duration, tg=ramp(ps[1]), tep=0.0, workflow="elastodynamic!", lstps=d.lstps)
-    elseif length(ps) == 1 && dynamic(ps[1]) && isnothing(ps[1].loading)
-        return (; te=0.0, tg=0.0, tep=ps[1].duration, workflow="elastoplastic!", lstps=d.lstps)
-    elseif length(ps) == 2 && all(dynamic, ps) && !ps[1].plastic && ps[2].plastic && isnothing(ps[2].loading)
-        return (; te=ps[1].duration, tg=ramp(ps[1]), tep=ps[2].duration, workflow="elastodynamic! + elastoplastic!", lstps=d.lstps)
-    end
-    throw(ArgumentError("these periods are not run by ElastoPlasm yet: an equilibrium (static), or a dynamic elastic " *
-                        "period (the gravity ramped) then a dynamic plastic one"))
-end
-
-"""
     case_run(run) -> NamedTuple
 
-Run settings (`get_run()`: `folder`, where the simulation is written, a name under `dump/` or a path;
-`te`, `tg`, `tep`, `workflow`, `lstps`), given as a `Dict` or `NamedTuple`, missing ones from the
-defaults; `workflow` is one of `get_workflows()`. The `fid`/`dir` of older cases are read as `folder`.
+Run settings (`get_run()`: `folder`, where the simulation is written, a name under `dump/` or a path), given as a
+`Dict` or `NamedTuple`, missing ones from the defaults. The `fid`/`dir` of older cases are read as `folder`. ElastoPlasm's
+older settings (`te`, `tg`, `tep`, `workflow`, `lstps`, `thermal`) are refused, naming what replaced them.
 """
 function case_run(run)
-    default, workflows = get_run(), get_workflows()
+    default = get_run()
+    old = [string(k) for k ∈ keys(run) if string(k) ∈ ("te", "tg", "tep", "workflow", "lstps")]
+    isempty(old) || throw(ArgumentError("run settings $(old): ElastoPlasm's older ones; a case's times and load steps are its " *
+                                        "periods ([[evolution.period]] in a file; `periods` with `static_period`, `dynamic_period` in code)"))
     any(k -> string(k) == "thermal", keys(run)) &&
         throw(ArgumentError("run.thermal: ElastoPlasm's older setting; set the shared option fields.T = \"on\""))
     unknown = setdiff(string.(keys(run)), [string.(keys(default))..., "fid", "dir"])
     isempty(unknown) || throw(ArgumentError("unknown run settings $(unknown); known: $(string.(keys(default)))"))
     val(k, d=getfield(default, k)) = run isa AbstractDict ? get(run, string(k), get(run, k, d)) : get(run, k, d)
     old = (d = val(:dir, ""); isempty(d) ? val(:fid, default.folder) : d)  # older cases
-    r = (; folder=String(val(:folder, old)), te=Float64(val(:te)), tg=Float64(val(:tg)), tep=Float64(val(:tep)),
-           workflow=String(val(:workflow)), lstps=Int(val(:lstps)))
-    r.workflow ∈ workflows || throw(ArgumentError("run.workflow = \"$(r.workflow)\" is not one of $(workflows)"))
-    (r.te ≥ 0 && r.tg ≥ 0 && r.tep ≥ 0 && r.lstps ≥ 1) || throw(ArgumentError("run times must be ≥ 0 and lstps ≥ 1"))
-    return r
+    return (; folder=String(val(:folder, old)))
 end
-# the run settings' workflow names, the forms of periods `run_periods` writes: a dynamic elastic period then a plastic
-# one, either alone, an equilibrium (elastic or plastic)
-function get_workflows()
-    return ("elastodynamic! + elastoplastic!", "elastodynamic!", "elastoplastic!", "elastoquasistatic!",
-            "elastoquasistatic! (plastic)")
-end
-quasistatic(workflow) = startswith(workflow, "elastoquasistatic!")
 
 
 """

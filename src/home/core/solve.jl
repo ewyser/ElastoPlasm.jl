@@ -22,12 +22,12 @@ function sequence(case::Case; overrides...)
     catalog = get_case_catalog()
     periods = EasyDraw.case_evolution(case; catalog).periods
     entries = EasyDraw.case_periods(case)
-    steps   = [isnothing(p.duration) ? Int(EasyDraw.period_option(e, "sequence.load_steps"; catalog)) : get_run().lstps
+    steps   = [isnothing(p.duration) ? Int(EasyDraw.period_option(e, "sequence.load_steps"; catalog)) : get_load_steps()
                for (p, e) ∈ zip(periods, entries)]
     options = solver_instr(; dim=length(case.layout.L), case_numerics(case; overrides...)...)
     return checked(Sequence(periods, steps, options))
 end
-function sequence(periods::AbstractVector; load_steps=fill(get_run().lstps, length(periods)), overrides...)
+function sequence(periods::AbstractVector; load_steps=fill(get_load_steps(), length(periods)), overrides...)
     refuse_physics(named_tuple((; overrides...)))
     return checked(Sequence(periods, load_steps, solver_instr(; overrides...)))
 end

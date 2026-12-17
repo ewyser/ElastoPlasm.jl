@@ -9,10 +9,11 @@
     import HDF5
     EP   = ElastoPlasm
     out(; kw...) = (; status=true, every=0.5, kw...)
-    case(name; output=out(), te=1.0, tep=0.5, workflow="elastodynamic! + elastoplastic!", solver=(;)) =
+    case(name; output=out(), te=1.0, tep=0.5, solver=(;)) =
         mkcase(; L=[20, 10], nel=[20, 10], bcs=[:roller :roller; :fixed :free],
                zones=[Zone("soil", Block([0, 0], [20, 6])), Zone("rock", Block([0, 0], [20, 2]))], properties=Dict("rock" => (; E=5e7)),
-               solver=(; plot=(; status=false), output, solver...), run=(; folder="test/$name", te, tg=te, tep, workflow))
+               solver=(; plot=(; status=false), output, solver...), run=(; folder="test/$name"),
+               periods=tep > 0 ? [dynamic_period(te; ramp=te), dynamic_period(tep; plastic=true)] : [dynamic_period(te; ramp=te)])
     output_of(j) = replace(j, "_run.jld2" => "_output.h5")
     el, pl = "period 1 (dynamic, elastic)", "period 2 (dynamic, plastic)"            # each frame's period
 

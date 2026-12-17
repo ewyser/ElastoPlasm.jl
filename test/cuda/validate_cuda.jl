@@ -38,7 +38,7 @@ noplot = (; plot=(; status=false))
 L2 = [64.1584, 64.1584/4]
 with_run(c; te, tep=te/2) = Case(c.layout, Settings(; zones=c.settings.zones, defaults=c.settings.defaults, sides=c.settings.sides,
                                                        options=c.settings.options, run=c.settings.run,
-                                                       sequence=EP.run_periods(merge(EP.period_run(c), (; te, tg=te, tep)))))
+                                                       sequence=[dynamic_period(te; ramp=te), dynamic_period(tep; plastic=true)]))
 println("device: ", report["device"]["name"], ", backend ", EP.exec_backend(Solver(; DEVICE...)))
 
 # ---- 2. every configuration compiles and runs a few steps

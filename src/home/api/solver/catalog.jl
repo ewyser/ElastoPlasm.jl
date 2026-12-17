@@ -12,11 +12,11 @@ thermal switch `fields.T`; the boundary kinds (`get_boundary_kinds()`, roller by
 `solver_instr`, and `solution`, set per period), quantities by their readable names (`shown_name`); and the
 periods (the Workflow page, `"entry" => "period"`): the shared `evolution.analysis` (`static`, an equilibrium by dynamic
 relaxation, or `dynamic`, explicit), `elastic`, `duration`, `ramp`, and ElastoPlasm's own `sequence.load_steps` of an
-equilibrium (`get_run()`'s `lstps`). One `Dict` per field: `key`, `kind` (`"menu"`, `"numeric"`, `"integer"`,
+equilibrium (`get_load_steps()`). One `Dict` per field: `key`, `kind` (`"menu"`, `"numeric"`, `"integer"`,
 `"list"`), `label`, `values`, `default`, `scale` (shown = SI × scale), `min`, `show_if`, `names`.
 """
 function get_catalog()
-    m, r, def = get_material(), get_run(), get_default()
+    m, def = get_material(), get_default()
     shared, keys_ = EasyDraw.description_catalog(), get_shared_keys()
     zone = Dict{String,Any}[]                                # the shared zone fields ElastoPlasm reads, its defaults
     for f ∈ shared["zone"]
@@ -56,7 +56,7 @@ function get_catalog()
         f["key"] == "evolution.analysis" && (f["values"] = ["static", "dynamic"])
         push!(sequence, f)
     end
-    push!(sequence, catalog_field("sequence.load_steps"; kind="integer", label="load steps", default=r.lstps, min=1,
+    push!(sequence, catalog_field("sequence.load_steps"; kind="integer", label="load steps", default=get_load_steps(), min=1,
                                   show_if=Dict("evolution.analysis" => ["static"])))
     return Dict{String,Any}("zone" => zone, "options" => sort(options; by=page), "sequence" => sequence, "entry" => "period",
                             "sections" => sections,

@@ -64,8 +64,8 @@ host) as `solver.backend.exec`, activated (`activate!`); `exec_backend(solver)` 
 
 - A problem starts from a `Case`, EasyDraw's: a `Layout` (the geometry: domain, grid, named zones) and its `Settings`
   (the values: zones' constants by name, material defaults, sides, options, periods), plain data drawn or
-  written, checked against each other; ElastoPlasm reads them (`case_physics(case)`, `discretize(case)`, `sequence(case)`) and writes them in
-  its own terms (`Case(layout, case_settings(; …))`); set up by `setup` and stored as one
+  written, checked against each other; ElastoPlasm reads them (`discretize(case)`, `sequence(case)`, through EasyDraw's `case_continuum`/`case_evolution`) and writes them in
+  its own terms (`Case(layout, case_settings(; …, periods=[static_period(), dynamic_period(5.0; plastic=true)]))`); set up by `setup` and stored as one
   TOML (`save_case`/`load_case`; geometry and settings may be separate files); every example is a case file
   (`cases/<name>/<name>_case.toml`, loaded by `slump(nel)`, …; `slump_static` is the slump loaded to equilibrium by
   dynamic relaxation then flowing explicitly, periods of one case), and the drawing window (EasyDraw's) edits both. See "Describing a case" in

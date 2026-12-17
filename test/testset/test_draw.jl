@@ -46,10 +46,10 @@
         case = mkcase(; L=[20, 4, 10], nel=[20, 4, 10], ni=3, bcs=[:roller :roller; :free :fixed; :fixed :free], thermal=true,
                       zones=[Zone("soil", Block([0, 0], [20, 6])), Zone("rock", Block([0, 0], [20, 2]))],
                       properties=Dict("rock" => (; E=5e7, v=[0.0, -1.0])),
-                      material=(; c0=1.0e4), solver=(; basis=(; which="gimpm"), plot=(; what=["p", "epII"])), run=(; folder="x/y", te=1.0))
+                      material=(; c0=1.0e4), solver=(; basis=(; which="gimpm"), plot=(; what=["p", "epII"])), periods=[dynamic_period(1.0; ramp=1.0), dynamic_period(5.0; plastic=true)], run=(; folder="x/y"))
         e = editor(case); back = Case(ED.current_layout(e), ED.current_settings(e))         # opened, nothing edited
-        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, consts(back).byzone, EP.period_run(back)) ==
-              (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, consts(case).byzone, EP.period_run(case))   # y sides carried
+        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, consts(back).byzone, back.settings.sequence) ==
+              (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, consts(case).byzone, case.settings.sequence)   # y sides carried
         @test opts(back) == opts(case)                                                      # (a Dict's order aside)
         @test [z.name for z ∈ back.layout.zones] == [z.name for z ∈ case.layout.zones]
         @test points(back) == points(case)                                                  # a block comes back as its rectangle
@@ -70,13 +70,13 @@
         case = mkcase(; L=[20, 4, 10], nel=[20, 4, 10], ni=3, bcs=[:roller :roller; :roller :roller; :fixed :free], thermal=true,
                       zones=[Zone("soil", Block([0, 0], [20, 6])), Zone("rock", Block([0, 0], [20, 2]))],
                       properties=Dict("soil" => (; phi=0.5), "rock" => (; E=5e7, v=[0.0, -1.0])),
-                      material=(; c0=1.0e4), solver=(; basis=(; which="gimpm")), run=(; te=1.0))
+                      material=(; c0=1.0e4), solver=(; basis=(; which="gimpm")), periods=[dynamic_period(1.0; ramp=1.0), dynamic_period(5.0; plastic=true)])
         d = mktempdir(); f = save_case(joinpath(d, "x_layout.toml"), case)              # for EasyDraw alone
         s = ED.load_settings(f)
         @test s.zones["soil"][shared(:phi)] == 0.5 && s.defaults[shared(:c0)] == 1.0e4 && s.sides["bottom"] == "fixed"   # SI, shared keys
         back = load_case(f)                                                                # and back, as a case
-        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, consts(back).byzone, EP.period_run(back)) ==
-              (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, consts(case).byzone, EP.period_run(case))
+        @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, consts(back).byzone, back.settings.sequence) ==
+              (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, consts(case).byzone, case.settings.sequence)
         @test opts(back) == opts(case)
         @test_logs ED.load_layout(save_case(joinpath(d, "x_case.toml"), case))              # a case file is a layout file
         e = ED.Editor(Case(ED.Layout(; L=[10, 5], nel=[10, 5])); pages=PAGES, catalog=get_catalog())   # drawn with EasyDraw alone, ElastoPlasm's catalog

@@ -31,12 +31,12 @@
   no values; `Settings` hold values by zone name with no meaning given to them; a `Case` (EasyDraw's) checks only that
   the two agree; EasyDraw's description (`src/description/`, since `feat-continuum`) gives the shared keys
   (`material.*`, `fields.*`, `evolution.*`) a meaning no method depends on (a constitutive model is a name and its
-  parameters, `Model`), and knows no method; ElastoPlasm gives the values their meaning (`case_physics`, `discretize`, `sequence`); a `Sequence` holds nothing
+  parameters, `Model`), and knows no method; ElastoPlasm gives the values their meaning (`continuum_constants`, `case_physics`, `discretize`, `sequence`); a `Sequence` holds nothing
   of a case. In EasyDraw's window, `Geometry` knows no values and `Values` know zones only by id; a page knows the
   parts it edits or shows; the frame knows no page; which pages a window has is the opening function's choice. A new
   page is a type, its methods and a QML file in `src/pages/<page>/`, nothing elsewhere.
 - **Every table is a function, never a `const`** (agreed with the user, like `get_default()`, `get_option()`):
-  `get_<what>()`, plural for a collection (`get_workflows()`, `get_boundary_kinds()`, `get_zone_properties()`,
+  `get_<what>()`, plural for a collection (`get_periods()`, `get_boundary_kinds()`, `get_zone_properties()`,
   `get_physics_sections()`, `get_constitutive_laws()`), singular for one record (`get_material()`, `get_run()`). A table
   read in one function only is a local there (the catalog's page order). `const` stays for what is not a table: the
   source path (`SRC`); in EasyDraw, the open window's editor (`EDITOR`, a `Ref`) and its QML file. EasyDraw follows

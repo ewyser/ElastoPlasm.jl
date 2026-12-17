@@ -108,12 +108,12 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   checked against each other (`check_settings`); EasyDraw gives the values no meaning. Its file is
   `save_case`/`load_case` (EasyDraw's; geometry and settings may also be separate files, `load_case(geometry,
   settings)`; a file with top-level tables a case file does not have, such as ElastoPlasm's older `bcs`/`material`/
-  `solver`, is refused). **ElastoPlasm reads it** (`src/boot/needs/types/problem/case.jl`): `case_physics(case)`, the
-  typed reading of its physics, checked, from the keys of EasyDraw's shared description (`get_shared_keys()`,
-  `shared_options`, since Phase 4 step 2) under ElastoPlasm's names (`material`: `get_material()` with the defaults;
-  `properties`: each zone's constants by name, against `get_zone_properties()`; `bcs`: the sides, `side_axes`; `laws`:
-  `(; elastic, plastic)`, `material.mechanical.law`/`.model` over `get_default()`'s; `grf`, likewise; `thermal`; it checks the numerical options and
-  run settings too); `case_settings(; properties, material, bcs, solver, thermal, run)`,
+  `solver`, is refused). **ElastoPlasm reads it** (`src/boot/needs/types/problem/case.jl`): its continuum (EasyDraw's
+  `case_continuum`, the zones' constants and the laws, read by `continuum_constants`, `init/case/discretize.jl`: what
+  the points and `estimate_dt` use) and `case_physics(case)`, the rest, checked: `bcs` (the sides, `side_axes`), `grf`
+  (over `get_default()`'s), `thermal`; it checks every value of the settings (the zones' and defaults' keys against
+  `get_zone_properties()`/`get_material()`, `check_zones`/`check_defaults`, which the continuum's reading does not; the
+  options; the run settings); `case_settings(; properties, material, bcs, solver, thermal, periods, run)`,
   settings written in ElastoPlasm's terms (`Case(Layout(…), case_settings(…))`, what `Case(; …)` was); `case_folder(case)`
   (the run settings' `folder`, else the layout's file's folder, else `get_run().folder`); `case_points`, its
   `PointData`, the explicit per-point contract `setup_mpts` reads; `save_case(file, case, solver)`, a method of

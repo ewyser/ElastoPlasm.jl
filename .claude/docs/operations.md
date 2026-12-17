@@ -29,10 +29,10 @@ catalog has no `evolves` key; `sequence(periods)` in code takes one). See the di
 
 - **Every example is a case file** (branch `feat-continuum`; the user: "having slump_case.toml instead of
   functions"): `cases/<name>/<name>_case.toml` (`example_file(name)`), and its function a loader of it,
-  `slump(nel=nothing; width, folder, workflow, kwargs...)` → `Case` (`load_example`, `src/home/script/example/`):
+  `slump(nel=nothing; width, folder, periods, kwargs...)` → `Case` (`load_example`, `src/home/script/example/`):
   `nel` changes the grid, not the geometry (three entries and a `width` extrude a 2D example along y); `kwargs` are
-  solver options merged over the file's field by field (`merge_options`; `bcs` sets the sides); `folder`, `workflow`
-  the run settings. Edit an example in its file (by hand, or `draw_case(load_case(example_file("slump")))`).
+  solver options merged over the file's field by field (`merge_options`; `bcs` sets the sides); `folder` the run's
+  folder, `periods` other periods (`static_period`, `dynamic_period`). Edit an example in its file (by hand, or `draw_case(load_case(example_file("slump")))`).
   `cases/make_cases.jl` records how the files were written from the functions they replaced (it needs that older
   ElastoPlasm). Every example's setup is bit-identical to the function's, but the fine slump (below). Until then each
   example was a function building its case in code, with `L` and the material as arguments; `column` still is one.
@@ -98,8 +98,10 @@ needed for any of it.
 layout = Layout(; L=[20, 10], nel=[20, 10], ni=2,
                   zones=[Zone("soil", Block([0, 0], [20, 6])), Zone("rock", Polygon([[0, 0], [20, 0], [20, 2], [0, 2]]))])
 case = Case(layout, case_settings(; bcs=[:roller :roller; :fixed :free], properties=Dict("rock" => (; E=5e7, nu=0.2, rho0=2900.0, phi=30*π/180)),
-                                    material=(; c0=10.0e3), solver=(; basis=(; which="gimpm")), run=(; folder="layers", te=10.0, tep=5.0)))
-case_physics(case)                    # what ElastoPlasm reads from it: material, properties, bcs, laws, grf, thermal
+                                    material=(; c0=10.0e3), solver=(; basis=(; which="gimpm")), run=(; folder="layers"),
+                                    periods=[dynamic_period(10.0; ramp=10.0), dynamic_period(5.0; plastic=true)]))
+case_continuum(case; catalog=ElastoPlasm.get_case_catalog())   # the body: zones' models, densities, fields
+case_physics(case)                    # the rest ElastoPlasm reads, checked: bcs, grf, thermal
 check_case(case)                      # errors, warnings, points/elements, load steps or estimated time step
 file = setup(case)                    # dump/layers/layers_run.jld2, with layers_case.toml beside it
 solve!(file)                          # its periods
@@ -113,10 +115,11 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   plain data: `zones` (each zone's values by zone name), `defaults`, `sides`, `options`, `run`. `Case(layout,
   settings)`, EasyDraw's since `refactor-case-in-easydraw` (the user: "Case, Layout and Setting should belong to
   EasyDraw, whereas Problem is from ElastoPlasm"), holds a copy of both, checked against each other
-  (`EasyDraw.check_settings`: values only for the layout's zones, sides its domain has); ElastoPlasm reads its physics
-  with `case_physics(case)`: `material`, `properties` (name → NamedTuple), `bcs`, `laws` (`(; elastic, plastic)`) and
-  `grf` (both complete, over `get_default()`'s), `thermal`, all checked (until then these were fields of ElastoPlasm's
-  own `Case`, checked when it was built). The numerics (the other option sections) are
+  (`EasyDraw.check_settings`: values only for the layout's zones, sides its domain has); ElastoPlasm reads its body
+  from the continuum (`case_continuum`, `continuum_constants`: each zone's constants and the laws) and the rest with
+  `case_physics(case)`: `bcs`, `grf` (over `get_default()`'s), `thermal`, every value checked (until
+  `refactor-case-in-easydraw` these were fields of ElastoPlasm's own `Case`; until the audit of 2026-12-17
+  `case_physics` also read the constants and laws, a second reader of them). The numerics (the other option sections) are
   read by `case_numerics` for `discretize` and `sequence`, the periods by `sequence` (until Phase 4 by `Solver(case)`,
   which `Problem(case, solver)` unified with the case). A case keeps its own copies: to
   change a model, change a layout or settings and build a new case. One geometry takes several settings:
@@ -137,7 +140,7 @@ save_case("layers.toml", case); case = load_case("layers.toml")
     `get_default()`'s 3-row all-roller default writes nothing in 2D; a 3-row matrix that is not all roller on a 2D layout is
     refused (`check_settings`: no front/back in 2D);
   - `solver`: option overrides, physics and numerics alike, the settings' `options` in their file form
-    (`option_labels`; checked against `get_default()`; `case_physics` reads the physics as `laws` and `grf`,
+    (`option_labels`; checked against `get_default()`; the continuum reads the laws, `case_physics` the `grf`,
     `case_numerics` the numerics). The laws `material = (; elastic, plastic)` become the shared options
     `material.mechanical.law` and `.model` (with `behaviour = "plastic"`; `law_options`); ElastoPlasm reads them back
     as the section `material` (`shared_options`, `case_options`). Of the shared parts' options it reads only those,
@@ -145,13 +148,13 @@ save_case("layers.toml", case); case = load_case("layers.toml")
     refused, and so are its older keys, named with the shared one to write. `behaviour` is read but not used yet (each period
     says whether it is plastic). Every example's options round-trip exactly;
   - `thermal`: the shared option `fields.T = "on"` (until Phase 4 step 2 the run setting `thermal`, now refused);
-  - `run`: every `get_run()` setting (`folder`, `te`, `tg`, `tep`, `workflow` ∈ `get_workflows()`, `lstps`): the folder
-    the settings' `run`, the others **the periods they amount to** (Phase 4 step 4a; the settings' `sequence`, entries
-    of the shared description, `run_periods`): an elastic dynamic period of `te` with `evolution.ramp = tg` (at most
-    `te`) then a plastic one of `tep` (none when 0); an equilibrium (`analysis = "static"`) in `sequence.load_steps`,
-    ElastoPlasm's own key in a period. `period_run(case)` reads them back (no period: one elastic equilibrium, the
-    description's meaning) and refuses forms it has no settings for (`solve!` runs any period sequence,
-    `sequence(case)`); a time, workflow or load steps in a case's `[run]` is refused. The
+  - `periods`: the settings' `sequence`, entries of the shared description: `static_period(; load_steps, plastic)` (an
+    equilibrium, `analysis = "static"`, its load steps ElastoPlasm's own `sequence.load_steps`, default
+    `get_load_steps()` = 10) and `dynamic_period(duration; plastic, ramp)` (gravity ramped over `ramp`, at most the
+    duration); default `get_periods()`, 10 s elastic ramped over 10 s then 5 s plastic. Until the audit of 2026-12-17
+    the run settings `te`, `tg`, `tep`, `workflow`, `lstps` said this in code (`run_periods`/`period_run`,
+    `get_workflows()`), a second vocabulary beside the periods; they are refused now, in code as in a file;
+  - `run`: `(; folder)`, the settings' `run`. The
     folder is the case's, `case_folder(case)`: where `setup` writes the run and the case TOML, named
     after its last part, a name under `dump/` or a path; without one in `run`, the layout's own folder (a file's). 
   - `setup(case; folder, overrides…)`, `sequence(case; overrides…)`, `discretize(case; overrides…)`: numerical
@@ -168,7 +171,7 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   included; D coordinates, or two for an extruded block), `Ball(centre, r)` (disk, sphere, or cylinder
   along y), `Region(f)` (a predicate on the point, code only, not writable to TOML). `Block` is not named
   `Box` because GLMakie exports `Box` (ambiguous when both are loaded). A point belongs to the **last** zone containing its sub-cell
-  centre (`case_points`); unset constants come from the case's material (`case_physics`); the random field (its `grf`)
+  centre (`case_points`); unset constants come from the case's defaults (`continuum_constants`); the random field (its `grf`)
   perturbs the cohesion of every point about its zone's `c0`, bounded below by its zone's `cr`, evaluated over all
   points at once (the RNG sequence of the old generators). Until Phase 4 step 3 a zone setting `c0` was left
   unperturbed; the shared description's continuum does not say which zone set a value (each zone's model holds all its
@@ -245,7 +248,7 @@ solve!(setup(case))
   side, the zone properties' defaults, options, run settings) with what a host's `EasyDraw.Catalog` offers (zone
   properties, boundary kinds, options, run settings as `Field`s: menu, numeric, integer, list; a display `scale`,
   `min`, `show_if`), TOML both. ElastoPlasm is one host: `get_catalog()` (`src/home/api/solver/catalog.jl`, beside `get_default`/`get_option`) builds its catalog
-  from `get_option()`, `get_default()`, `get_material()` and `get_workflows()` (no hand-written copy) as plain data, a `Dict` shaped
+  from `get_option()`, `get_default()`, `get_material()` and `get_load_steps()` (no hand-written copy) as plain data, a `Dict` shaped
   like the catalog's TOML, which EasyDraw reads (`EasyDraw.Catalog(dict)`; `draw` and `write_catalog` take either), so
   ElastoPlasm builds no EasyDraw type for it (the user's request: it first built `EasyDraw.Field`s, tying ElastoPlasm to
   EasyDraw's API rather than to the file format); EasyDraw stays a dependency for the shapes and `draw_case`.
@@ -621,8 +624,8 @@ default GR backend.
 
 `get_default()` (`src/home/api/solver/defaults.jl`) returns the base `NamedTuple`
 config merged by `solver_instr` — this is the single place that defines every tunable
-knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs`) are a case's (`case_physics`:
-`laws`, `grf`, `bcs`): overrides refuse them (`refuse_physics`), and a sequence holds the others.
+knob and its out-of-the-box value. Its physics sections (`material`, `grf`, `bcs`) are a case's (the laws read
+from its continuum, `grf` and `bcs` by `case_physics`): overrides refuse them (`refuse_physics`), and a sequence holds the others.
 
 - `solution` — `"explicit"`/`"implicit"`, kept as text in the compiled solver (`solver.solution`), set per period by
   `solve!` (an equilibrium implicit, else explicit; a case's own value is ignored), printed in the plots' file names

@@ -21,7 +21,7 @@ HAS_JLARRAYS && @eval using JLArrays
             L      = [64.1584, 64.1584/4]
             function short(c; te=0.3)                                    # the same case, its stages shortened
                 s = deepcopy(c.settings)
-                copy!(s.sequence, EP.run_periods(merge(EP.period_run(c), (; te, tg=te, tep=te/2))))   # its periods
+                copy!(s.sequence, [dynamic_period(te; ramp=te), dynamic_period(te/2; plastic=true)])   # its periods
                 return Case(c.layout, s)
             end
             # a case's first period: its parts with a solver compiled for it
