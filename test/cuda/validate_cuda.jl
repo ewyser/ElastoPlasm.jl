@@ -109,7 +109,7 @@ function step_time(p; steps=20, warm=3)
     m, g_, b, t, s = p.mpts, p.mesh, p.basis, p.time, p.solver
     dm, dg, db = EP.to_device((m, g_, b), s)
     function step!()
-        g, dt = EP.get_spacetime(dm, dg, t, t.te)
+        g, dt = EP.get_g(dg.prprt), EP.get_dt(dm, dg.prprt, t, t.te)
         EP.ignite(dm, dg, db, s); EP.mapsto(dm, dg, db, g, dt, s); EP.elastoplast(dm, dg, db, dt, s)
         t.t[1] += dt
     end

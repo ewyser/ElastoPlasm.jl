@@ -504,7 +504,8 @@
   `shared_options`; `get_catalog()` built from `description_catalog()`), the examples' files rewritten in them, every
   setup bit-identical; `case_physics`, `Problem` and the run settings are unchanged until steps 3–4. Step 3 is done: `discretize(C; …) → Discretum` (the continuum made discrete, no solver), through which
   `Problem(case, solver)` is built, every setup bit-identical; the random field now centres on each zone's `c0`. Step 4 is split: 4a (done) a case's run settings are its periods (`run_periods`/`period_run`, the window's
-  Workflow page), the run unchanged; 4b `solve!` runs the periods; 4c the saved run, `setup`/`solve!(file)`; 4d the
+  Workflow page), the run unchanged; 4b (done) `solve!(discretize(case), sequence(case))` runs the periods, every example bit-identical to
+  `execute!` at `-t 1` (an equilibrium takes no time: `D.t` stays); 4c the saved run, `setup`/`solve!(file)`; 4d the
   old API removed. Left: (4) ElastoPlasm on the full API (`discretize`, `sequence`, `solve!`; a period static → dynamic
   relaxation, dynamic → explicit), its examples in the shared keys, with the shared meanings decided on 2026-11-14 (von
   Mises `c0` as √J₂, so κ = √2·c0; 2D Drucker–Prager by Popov et al. Eq 13, which changes results; `rho_s` and `n0`

@@ -26,20 +26,32 @@ execute!(setup(case, b))
 ```
 """
 function Solver(case::Case; run=(;), overrides...)
-    o = named_tuple((; overrides...))
-    refuse_physics(o)
     haskey(config_dict(run), "folder") &&
         throw(ArgumentError("run.folder: a simulation's folder is its case's (its run settings) or setup's `folder`"))
-    s = case.settings
-    options = isempty(o) ? s.options : merge_dicts(s.options, option_labels(config_dict(o)))
     settings = merge(config_dict(period_run(case)), config_dict(run))   # the case's periods, overridden
     r = solver_run(settings)
-    config = (; (k => v for (k, v) ∈ pairs(case_options(options)) if k ∉ get_physics_sections())...)
+    config = case_numerics(case; overrides...)
     haskey(config, :solution) || (config = merge(config, (; solution=quasistatic(r.workflow) ? "implicit" : "explicit")))
     quasistatic(r.workflow) || config.solution == "explicit" ||
         throw(ArgumentError("workflow \"$(r.workflow)\" needs an explicit solver (solution = \"explicit\")"))
     D = length(case.layout.L)
     return build_solver(merge(solver_instr(; dim=D, config...), (; run=r)), D)
+end
+"""
+    case_numerics(case; overrides…) -> NamedTuple
+
+A case's numerical options (its option sections that are not physics, `get_physics_sections()`), with `overrides`
+merged over them field by field: what `Solver(case)`, `sequence(case)` and `discretize(case)` read.
+
+# Throws
+- `ArgumentError`: an override that is physics (set it in the case), or an unknown or invalid option.
+"""
+function case_numerics(case::Case; overrides...)
+    o = named_tuple((; overrides...))
+    refuse_physics(o)
+    s = case.settings
+    options = isempty(o) ? s.options : merge_dicts(s.options, option_labels(config_dict(o)))
+    return (; (k => v for (k, v) ∈ pairs(case_options(options)) if k ∉ get_physics_sections())...)
 end
 # solver options that are a case's physics are refused: set them in the case
 function refuse_physics(options)

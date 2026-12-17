@@ -113,3 +113,18 @@ function continuum_points(C::EasyDraw.Continuum, mesh::Mesh{T1,T2,D}, ni::Intege
     pts = PointData(xp, vp, ni, zone, f[:c0], f[:cr], f[:phi], f[:Hp], f[:sigt], f[:E], f[:nu], f[:rho0], f[:n0], f[:T], f[:cp], f[:k])
     return pts, laws
 end
+
+"""
+    discretize(case; overrides…) -> Discretum
+
+A case's continuum (`case_continuum`) made discrete as its settings say: its grid (`nel`, `ni`), its sides
+(`case_physics`), its random field and its numerical options' basis and precision (`case_numerics`, `overrides`
+merged over them field by field, as for `sequence(case)`).
+"""
+function discretize(case::Case; overrides...)
+    D     = length(case.layout.L)
+    instr = solver_instr(; dim=D, case_numerics(case; overrides...)...)
+    ph    = case_physics(case)
+    C     = EasyDraw.case_continuum(case; catalog=get_case_catalog())
+    return discretize(C; nel=case.layout.nel, ni=case.layout.ni, bcs=ph.bcs, basis=instr.basis, dtype=instr.dtype.T0, grf=ph.grf)
+end

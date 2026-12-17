@@ -64,41 +64,6 @@ function get_g(props::MeshProperties{T1,T2,D}; G::T2=T2(9.81)) where {T1,T2,D}
 end
 
 """
-    get_spacetime(mpts, mesh, time, ΔT) -> Tuple{Vector, Float64}
-
-Update simulation state, including plasticity status, adaptive time step, and gravity vector, for the current time step.
-
-# Arguments
-- `mpts`: Material point data structure.
-- `mesh`: Mesh data structure.
-- `time`: Named tuple with current and phase times.
-- `ΔT`: End time for the current phase or time window.
-
-# Returns
-- `(g, dt)`: Tuple containing the gravity vector and computed time step for the current time.
-
-# Example
-```julia
-g, dt = get_spacetime(mpts, mesh, time, ΔT)
-```
-
-# Notes
-- Computes the adaptive time step using `get_dt`.
-- Ramps up gravity linearly until the end of the gravity phase, then applies full gravity.
-"""
-function get_spacetime(mpts::Point{T1,T2,D,CM},mesh::Mesh{T1,T2,D},time::Time{T1,T2},ΔT::T2) where {T1,T2,D,CM}
-    # calculte dt
-    dt = get_dt(mpts,mesh.prprt,time,ΔT)
-    # ramp-up gravity
-    if time.t[1] <= time.tg 
-        g = get_g(mesh.prprt; G = T2(9.81*time.t[1]/time.tg))
-    else
-        g = get_g(mesh.prprt; G = T2(9.81)                  )
-    end
-    return g,dt
-end
-
-"""
     checkpoints(time, solver, stop) -> Vector{Tuple{T2, Bool, Bool}}
 
 The stops of an explicit workflow from the current time to `stop`, as `(t, plot, record)`: the

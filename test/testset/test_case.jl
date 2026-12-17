@@ -95,6 +95,29 @@
         @test_throws ArgumentError discretize(odd("material.mechanical.phi_drop", 0.1); nel=[8, 4])   # not ElastoPlasm's
         @test_throws ArgumentError discretize(odd("material.thermal.beta_s", 1.0e-5); nel=[8, 4])
     end
+    @testset "solve!: a case's periods, as execute! ran its workflows" begin
+        arrays(p) = (p.mpts.x, p.mpts.s.v, p.mpts.s.ϵpII, getfield.(p.mpts.s.σᵢ, :dev), p.mesh.s.v)
+        for c ∈ (mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2]))], run=(; te=0.2, tg=0.1, tep=0.1)),
+                 mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2]))], run=(; workflow="elastoquasistatic!", lstps=2)))
+            sim = execute!(Simulation(Problem(c, Solver(c))); output=tempname())
+            D, S = discretize(c), sequence(c)
+            @test solve!(D, S) === D && D.period == length(S.periods)
+            @test arrays(D) == arrays(sim.problem)                                       # bit for bit
+            @test D.t == (S.periods[1].duration === nothing ? 0.0 : sim.problem.time.t[1])  # an equilibrium takes no time
+            @test solve!(D, S).period == D.period                                        # nothing left to solve
+        end
+        P = EP.EasyDraw.Period
+        @test EP.period_kind(P()) == :static && EP.period_kind(P(; duration=1.0, inertia=true)) == :dynamic
+        @test EP.period_kind(P(; duration=1.0, evolves=(:T,))) == :thermal
+        @test_throws ArgumentError EP.period_kind(P(; duration=1.0))                     # quasi-static in time
+        @test_throws ArgumentError EP.period_kind(P(; duration=1.0, inertia=true, evolves=(:u, :pw)))
+        @test_throws ArgumentError sequence([P(), P(; duration=1.0)])
+        @test sequence([P(), P(; duration=1.0, inertia=true)]; load_steps=[4, 1], stab=(; damping=0.0)).options.stab.damping == 0.0
+        @test_throws ArgumentError sequence([P()]; material=(; plastic="VM"))             # physics: the case's
+        @test_throws ArgumentError solve!(discretize(mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2]))]);
+                                                     dtype=(; precision="32-bit precision (or single precision)")),
+                                          sequence([P()]))                                # another precision
+    end
     @testset "points: last zone wins, overrides, velocity" begin
         s = mkcase(; L=[4, 2], nel=[4, 2], ni=2,
                    zones=[Zone("all", Block([0, 0], [4, 2])), Zone("left", Block([0, 0], [1, 2])), Zone("none", Block([10, 10], [11, 11]))],

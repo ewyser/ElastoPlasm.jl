@@ -174,6 +174,17 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   `soft_*`, `psi`, the solid's `beta_s`/`chi`, a freezing curve, a temperature not by zone) and the basis
   (`setup_basis(mesh, mpts, basis)`), no solver needed. `get_case_catalog()` is `description_catalog()` with
   `get_catalog()` over it. `Problem(case, solver)` and `case_points` are built through it, every setup bit-identical.
+  `discretize(case; overrides…)` reads a case's grid, sides, random field, basis and precision (`case_numerics`).
+- **`sequence(case; overrides…) → Sequence`, `solve!(D, S; folder, output, append) → D`** (`src/home/core/solve.jl`,
+  Phase 4 step 4b): the case's periods (`case_evolution`), each equilibrium's load steps and the numerical options
+  (`case_numerics`, the option reading `Solver(case)` shares); `sequence(periods; load_steps, overrides…)` in code.
+  `period_kind`: an equilibrium → dynamic relaxation (`elastoquasistatic!`, plastic per the period, no time passes);
+  a dynamic period → `explicit!` (the one explicit loop, `elastodynamic!`/`elastoplastic!` now wrap it; the gravity in
+  full, or ramped over the period's `Ramp` from its start); the temperature alone → `thermodynamic!`; refused: a
+  duration without inertia, a load history, pore pressure, conditions changed after the first period. `solve!` runs the
+  periods after `D.period`, compiling a solver per period for the discretum's types (`build_solver`, the solution the
+  period's) and a `Problem` on the discretum's parts (until 4d), recording output and plots as `execute!` does; a
+  dynamic period advances `D.t` by its duration. Every example's run is bit-identical to `execute!`'s at `-t 1`.
 - **`PointData`** is the explicit per-point contract (`xp`, `vp`, `zone`, `c0`, `cr`, `phi`, `Hp`, `E`,
   `nu`, `rho0`, `n0`, `T`, `cp`, `k`) that `setup_mpts`/`build_solid_phase`/`build_thermal_phase`/
   `setup_cmp` read; `PointData(xp, ni)` is a uniform default material (used by `sfrac.jl`'s

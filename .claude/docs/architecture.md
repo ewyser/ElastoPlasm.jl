@@ -131,7 +131,8 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   the solver of a built problem through `with_solver`. What workflows run on (`elastodynamic!(problem)`).
 - `Discretum{T1,T2,D,P,M,B}` (`src/boot/needs/types/problem/discretum.jl`, Phase 4 step 3) — a continuum made
   discrete: `mpts`, `mesh`, `basis`, the time reached `t` and the periods done `period` (both 0 when built; mutable,
-  for step 4's `solve!`). Built by `discretize(C; nel, ni, bcs, basis, dtype, grf)` from EasyDraw's `Continuum`, no
+  advanced by `solve!`, Phase 4 step 4b). Run by `solve!(D, S)` with a `Sequence` (`types/problem/sequence.jl`: the
+  periods, each equilibrium's load steps, the numerical options). Built by `discretize(C; nel, ni, bcs, basis, dtype, grf)` from EasyDraw's `Continuum`, no
   solver involved (`setup_mesh(L, nel, bcs, T1, T2)`, `setup_basis(mesh, mpts, basis)`, the solver methods delegating).
 - `Simulation{P}` (`src/boot/needs/types/problem/simulation.jl`) — a problem ready to run in a folder: `problem`,
   `folder` (absolute; a name given is under `dump/`), built by `Simulation(problem; folder)`; its workflow and load

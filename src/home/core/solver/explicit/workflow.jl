@@ -13,43 +13,47 @@ function explicit_only(solver::Solver, name::AbstractString)
 end
 
 """
-    elastodynamic!(mpts::Point{T1,T2,CM}, mesh, time::NamedTuple, instr::NamedTuple)
+    explicit!(mpts, mesh, basis, time, solver; stop, plastic, t0=0, ramp=nothing, name="explicit")
 
-Run the explicit elastodynamic workflow for the given mesh, material points, constitutive model, and simulation configuration.
+Advance a problem by the explicit MPM cycle from `time.t[1]` to `stop` [s], each step the CFL time step (`get_dt`):
+elastic (`elasto`) or with the return map (`plastic`, `elastoplast`). The gravity is full, or with `ramp` [s] ramped up
+linearly over the first `ramp` seconds after `t0`. Plots and records at the checkpoints (`checkpoints`), on the
+solver's device (`to_device`), the host problem brought up to date there and at the end. What `solve!` runs for a
+dynamic period, and `elastodynamic!`/`elastoplastic!` for today's two stages.
 
-# Arguments
-- `mpts::Point{T1,T2,CM}`: Material point data structure.
-- `mesh`: Mesh data structure.
-- `time::NamedTuple`: Time stepping configuration.
-- `instr::NamedTuple`: Simulation instructions and options.
-
-# Behavior
-- Advances the simulation in time using an explicit MPM cycle, updating material points and mesh.
-- Plots and saves results at specified intervals.
-- Displays a progress bar.
-
-# Returns
-- `nothing`
+# Throws
+- `ArgumentError`: a solver whose solution is not `"explicit"` (`explicit_only`).
 """
-function elastodynamic!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time::Time{T1,T2},solver::Solver{T1,T2}) where {T1,T2}
-    explicit_only(solver, "elastodynamic!")
-    it,stops = T1(0), checkpoints(time,solver,time.te)     # (t, plot, record): get.jl
+function explicit!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time::Time{T1,T2},solver::Solver{T1,T2};
+                   stop, plastic::Bool, t0=T2(0.0), ramp=nothing, name::AbstractString="explicit") where {T1,T2}
+    explicit_only(solver, name)
+    it,stops = T1(0), checkpoints(time,solver,stop)     # (t, plot, record): get.jl
+    t0       = T2(t0)
+    gfull    = get_g(mesh.prprt; G = T2(9.81))
     # the arrays on the solver's device (the same objects on the host: device.jl)
     dm,dg,db = to_device((mpts,mesh,basis),solver)
     # action
-    prog = Progress(length(stops);dt=0.5,desc="Solving elastodynamic...",barlen=10)
+    prog = Progress(length(stops);dt=0.5,desc="Solving $(name)...",barlen=10)
     for (T, plotted, recorded) ∈ stops
         while time.t[1] < T
-            # set clock on/off
-            tic = time_ns()
-            # adaptative dt & linear increase of gravity
-            g,dt = get_spacetime(dm,dg,time,T)
+            # adaptative dt
+            dt = get_dt(dm,dg.prprt,time,T)
+            # the gravity, ramped up over `ramp` after `t0`
+            if isnothing(ramp) || time.t[1] - t0 > ramp
+                g = gfull
+            else
+                g = get_g(dg.prprt; G = T2(9.81*(time.t[1] - t0)/ramp))
+            end
             # mpm cycle
             ignite(dm,dg,db,solver)
             mapsto(dm,dg,db,g,dt,solver)
-            elasto(dm,dg,db,dt,solver)
+            if plastic
+                elastoplast(dm,dg,db,dt,solver)
+            else
+                elasto(dm,dg,db,dt,solver)
+            end
             # update sim parameters
-            time.t[1],it,toc = time.t[1]+dt,it+T1(1),(time_ns()-tic)
+            time.t[1],it = time.t[1]+dt,it+T1(1)
         end
         # plot, record (from the host problem, brought up to date)
         (plotted || recorded) && to_host!((mpts,mesh,basis),(dm,dg,db))
@@ -61,58 +65,24 @@ function elastodynamic!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2}
     to_host!((mpts,mesh,basis),(dm,dg,db))
     finish!(prog)
     return nothing
-end  
+end
+
 """
-    elastoplastic!(mpts::Point{T1,T2,CM}, mesh, time::NamedTuple, instr::NamedTuple)
+    elastodynamic!(mpts, mesh, basis, time, solver)
 
-Run the explicit elastoplastic workflow for the given mesh, material points, constitutive model, and simulation configuration.
+The elastic stage: the explicit cycle (`explicit!`) until `time.te`, the gravity ramped up over `time.tg` from 0.
+"""
+function elastodynamic!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time::Time{T1,T2},solver::Solver{T1,T2}) where {T1,T2}
+    return explicit!(mpts,mesh,basis,time,solver; stop=time.te, plastic=false, ramp=time.tg, name="elastodynamic!")
+end
+"""
+    elastoplastic!(mpts, mesh, basis, time, solver)
 
-# Arguments
-- `mpts::Point{T1,T2,CM}`: Material point data structure.
-- `mesh`: Mesh data structure.
-- `time::NamedTuple`: Time stepping configuration.
-- `instr::NamedTuple`: Simulation instructions and options.
-
-# Behavior
-- Advances the simulation in time using an explicit MPM cycle with elastoplastic update.
-- Plots and saves results at specified intervals.
-- Displays a progress bar.
-
-# Returns
-- `nothing`
+The plastic stage: the explicit cycle with the return map (`explicit!`) until `time.t[2]`, the gravity in full.
 """
 function elastoplastic!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time::Time{T1,T2},solver::Solver{T1,T2}) where {T1,T2}
-    explicit_only(solver, "elastoplastic!")
-    it,stops = T1(0), checkpoints(time,solver,time.t[2])     # (t, plot, record): get.jl
-    g         = get_g(mesh.prprt; G = T2(9.81))
-    # the arrays on the solver's device (the same objects on the host: device.jl)
-    dm,dg,db  = to_device((mpts,mesh,basis),solver)
-    # action
-    prog = Progress(length(stops);dt=0.5,desc="Solving elastoplastic...",barlen=10)
-    for (T, plotted, recorded) ∈ stops
-        while time.t[1] < T
-            # set clock on/off
-            tic = time_ns()
-            # adaptative dt & linear increase of gravity
-            dt  = get_dt(dm,dg.prprt,time,T)
-            # mpm cycle
-            ignite(dm,dg,db,solver)
-            mapsto(dm,dg,db,g,dt,solver)
-            elastoplast(dm,dg,db,dt,solver)
-            # update sim parameters
-            time.t[1],it,toc = time.t[1]+dt,it+T1(1),(time_ns()-tic)
-        end
-        # plot, record (from the host problem, brought up to date)
-        (plotted || recorded) && to_host!((mpts,mesh,basis),(dm,dg,db))
-        plotted  && bake(mpts,mesh,time.t[1],solver)
-        recorded && record!(mpts,mesh,time,solver; step=it)
-        # update progress bar
-        next!(prog;showvalues = get_vals(mesh,mpts,it))
-    end
-    to_host!((mpts,mesh,basis),(dm,dg,db))
-    finish!(prog)
-    return nothing
-end  
+    return explicit!(mpts,mesh,basis,time,solver; stop=time.t[2], plastic=true, name="elastoplastic!")
+end
 """
     thermodynamic!(mpts::Point{T1,T2,D,CM},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},time::Time{T1,T2},instr::S) where {T1,T2,D,CM,S<:Solver{T1,T2,D}}
 

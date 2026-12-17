@@ -34,6 +34,7 @@ for f ∈ [
     "basis/smpm.jl",
     "basis/transfer.jl",
     "problem/discretum.jl",        # needs Point, Mesh, Basis
+    "problem/sequence.jl",         # needs EasyDraw's Period
     "problem/problem.jl",          # needs Point, Mesh, Basis, Time, Case
     "problem/simulation.jl",       # needs Problem
 ]
