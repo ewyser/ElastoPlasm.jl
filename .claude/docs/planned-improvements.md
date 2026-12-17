@@ -274,6 +274,16 @@
   `boot.jl`, unused) and `BenchmarkTools` (`Test` and `BenchmarkTools` now test-only, `[extras]`). Still open: the
   unread fields under "Type writing" above. Kept on purpose: `run_periods`/`period_run`/`get_workflows()`, the run
   settings in code (`case_settings(run=…)`, the examples' `workflow`), until a case in code writes periods directly.
+- **Duplicates left by Phase 4 (audit of 2026-12-17), not yet decided:**
+  - *The zone constants are read twice*: `continuum_points` (the description's models, what `discretize` builds the
+    points from) and `case_physics`'s `material`/`properties`/`laws` (the settings read directly), which `estimate_dt`
+    still uses and tests check (22 reads). The plan removed `case_physics`; reading `estimate_dt` from the continuum
+    would leave it `bcs`, `grf`, `thermal` only.
+  - *Two vocabularies for periods*: the run settings in code (`te`, `tg`, `tep`, `workflow`, `lstps`: `get_run()`,
+    `case_run`, `run_periods`/`period_run`, `get_workflows()`), kept for `case_settings(run=…)` and the examples'
+    `workflow` keyword, beside the periods themselves. A periods keyword in code would retire them.
+  - EasyDraw's description has eleven functions nothing here calls (`bishop`, `freezing_curve`, `value_at`, …): the
+    physics PFEMlasm's solver evaluates, kept for it.
 - **`_fast` kernels and the `perf` config section — removed.** `deform_fast`/`elast_fast`
   (hand-unrolled 2D/3D scalar versions, a legacy port of the original C code) were only
   selected by `perf.status`, which also forced `material.elastic="hypoelastic"` and
