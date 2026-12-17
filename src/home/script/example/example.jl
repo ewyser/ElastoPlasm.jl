@@ -50,9 +50,9 @@ function load_example(name::AbstractString, nel=nothing; width=nothing, folder=n
     case_options(options)                                    # checked: an unknown option errors here
     run = copy(s.run)
     isnothing(folder) || (run["folder"] = folder)
-    isnothing(workflow) || (run["workflow"] = workflow)
+    sequence = isnothing(workflow) ? s.sequence : run_periods(merge(period_run(case), (; workflow)))   # another workflow's periods
     settings = EasyDraw.Settings(; zones=s.zones, defaults=s.defaults, sides, options, run, groups=s.groups,
-                                   group_values=s.group_values, sequence=s.sequence)
+                                   group_values=s.group_values, sequence)
     return Case(layout, settings)
 end
 

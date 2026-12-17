@@ -24,6 +24,10 @@ behaviour = "plastic"
 law = "hencky"
 model = "VM"
 
+[[evolution.period]]
+analysis = "static"
+elastic = true
+
 [evolution.sides]
 bottom = "roller"
 left = "roller"
@@ -44,8 +48,6 @@ what = ["umag"]
 
 [run]
 folder = "block"
-lstps = 10
-te = 10.0
-tep = 5.0
-tg = 10.0
-workflow = "elastoquasistatic!"
+
+[[sequence.period]]
+load_steps = 10

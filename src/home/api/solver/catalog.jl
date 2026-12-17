@@ -9,13 +9,14 @@ What the drawing window offers for a case (`draw_case`), as plain data shaped li
 `get_material()`'s defaults, the laws (`material.mechanical.law`, `.model`, `.behaviour`; `get_default()`'s laws) and the
 thermal switch `fields.T`; the boundary kinds (`get_boundary_kinds()`, roller by default); every solver option of
 `get_option()` but the laws with its `get_default()` value (but `dtype.T0`/`dtype.bits`, set from `dtype.precision` by
-`solver_instr`, and `solution`, set by the workflow), quantities by their readable names (`shown_name`); and the run
-settings (`get_workflows()`; `te`, `tg`, `tep` for the explicit workflows, `lstps` for the
-quasi-static ones; `get_run()`'s defaults). One `Dict` per field: `key`, `kind` (`"menu"`, `"numeric"`, `"integer"`,
+`solver_instr`, and `solution`, set by the workflow), quantities by their readable names (`shown_name`); and the
+periods (the Workflow page, `"entry" => "period"`): the shared `evolution.analysis` (`static`, an equilibrium by dynamic
+relaxation, or `dynamic`, explicit), `elastic`, `duration`, `ramp`, and ElastoPlasm's own `sequence.load_steps` of an
+equilibrium (`get_run()`'s `lstps`). One `Dict` per field: `key`, `kind` (`"menu"`, `"numeric"`, `"integer"`,
 `"list"`), `label`, `values`, `default`, `scale` (shown = SI × scale), `min`, `show_if`, `names`.
 """
 function get_catalog()
-    m, r, w, def = get_material(), get_run(), get_workflows(), get_default()
+    m, r, def = get_material(), get_run(), get_default()
     shared, keys_ = EasyDraw.description_catalog(), get_shared_keys()
     zone = Dict{String,Any}[]                                # the shared zone fields ElastoPlasm reads, its defaults
     for f ∈ shared["zone"]
@@ -48,13 +49,17 @@ function get_catalog()
     foreach(k -> k == :material || walk(getfield(opt, k), getfield(def, k), string(k), String[]), keys(opt))   # laws: shared
     pages = ["material", "fields", "basis", "stab", "grf", "plot", "output", "dtype", "backend"]   # the window's order
     page(f) = something(findfirst(==(first(split(f["key"], "."))), pages), length(pages) + 1)          # others last
-    explicit, quasi = [x for x ∈ w if !quasistatic(x)], [x for x ∈ w if quasistatic(x)]
-    run = [catalog_field("workflow"; kind="menu", label="workflow", values=collect(w), default=r.workflow),
-           catalog_field("te"; label="elastic stage te [s]", default=r.te, min=0, show_if=Dict("workflow" => explicit)),
-           catalog_field("tg"; label="gravity ramp tg [s]", default=r.tg, min=0, show_if=Dict("workflow" => explicit)),
-           catalog_field("tep"; label="plastic stage tep [s]", default=r.tep, min=0, show_if=Dict("workflow" => explicit)),
-           catalog_field("lstps"; kind="integer", label="load steps", default=r.lstps, min=1, show_if=Dict("workflow" => quasi))]
-    return Dict{String,Any}("zone" => zone, "options" => sort(options; by=page), "run" => run, "sections" => sections,
+    sequence = Dict{String,Any}[]                             # a period: the shared keys ElastoPlasm runs, its load steps
+    for f ∈ shared["sequence"]
+        f["key"] ∈ ("evolution.analysis", "evolution.elastic", "evolution.duration", "evolution.ramp") || continue
+        f = copy(f)
+        f["key"] == "evolution.analysis" && (f["values"] = ["static", "dynamic"])
+        push!(sequence, f)
+    end
+    push!(sequence, catalog_field("sequence.load_steps"; kind="integer", label="load steps", default=r.lstps, min=1,
+                                  show_if=Dict("evolution.analysis" => ["static"])))
+    return Dict{String,Any}("zone" => zone, "options" => sort(options; by=page), "sequence" => sequence, "entry" => "period",
+                            "sections" => sections,
                             "boundary" => Dict{String,Any}("kinds" => string.(collect(get_boundary_kinds())),
                                                            "colors" => ["#cccccc", "#4682b4", "#b22222"], "default" => "roller"))
 end

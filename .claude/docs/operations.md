@@ -136,8 +136,15 @@ save_case("layers.toml", case); case = load_case("layers.toml")
     refused, and so are its older keys, named with the shared one to write. `behaviour` is read but not used yet (the
     workflow says which stages are plastic). Every example's options round-trip exactly;
   - `thermal`: the shared option `fields.T = "on"` (until Phase 4 step 2 the run setting `thermal`, now refused);
-  - `run`: the settings' `run`, every `get_run()` setting (`folder`, `te`, `tg`, `tep`, `workflow` ∈ `get_workflows()`,
-    `lstps`); `Solver(case)` reads all but the folder as `solver.run` (`solver_run`). The
+  - `run`: every `get_run()` setting (`folder`, `te`, `tg`, `tep`, `workflow` ∈ `get_workflows()`, `lstps`): the folder
+    the settings' `run`, the others **the periods they amount to** (Phase 4 step 4a; the settings' `sequence`, entries
+    of the shared description, `run_periods`): an elastic dynamic period of `te` with `evolution.ramp = tg` (at most
+    `te`) then a plastic one of `tep` (none when 0); an equilibrium (`analysis = "static"`) in `sequence.load_steps`,
+    ElastoPlasm's own key in a period. `period_run(case)` reads them back (no period: one elastic equilibrium, the
+    description's meaning) and refuses other forms (quasi-static, two equilibria …) until `solve!` runs periods (4b);
+    a time, workflow or load steps in a case's `[run]` is refused. `Solver(case)` reads them as `solver.run`
+    (`solver_run`; `Solver(case; run=(; te=…))` still overrides them), and `save_case(file, case, solver)` writes the
+    solver's run back as periods. The
     folder is the case's, `case_folder(case)`: where `setup` writes the simulation and the case TOML, named
     after its last part, a name under `dump/` or a path; without one in `run`, the layout's own folder (a file's). It
     is not the solver's, or one solver used on two cases would write both into one folder.
@@ -349,10 +356,12 @@ execute!(setup(case))
   checkbox grids; for ElastoPlasm every `get_option()` field but `dtype.T0`/`bits` (the one `precision` choice sets
   them) and `solution` (it follows the workflow)) and **Create** (named Run until the user pointed out that a generic
   layout has no run: the catalog's run settings under a Run heading when it has some, a drop-down or a field
-  each, shown by `show_if`: for ElastoPlasm the workflow, then `te`/`tg`/`tep` or the load steps; the host's checks
-  live, `check_case` for ElastoPlasm; then **Create…** and **Cancel**). Since `feat-continuum` two more pages come from
-  PFEMDraw: **Boundaries** (sides and groups of nodes picked on a host's mesh, `draw(case; mesh)`) and **Workflow** (the
-  settings' `sequence`, with a catalog's `sequence` fields); ElastoPlasm's window passes neither yet.
+  each, shown by `show_if` (ElastoPlasm has none since Phase 4 step 4a); the host's checks live, `check_case` for
+  ElastoPlasm; then **Create…** and **Cancel**). Since `feat-continuum` two more pages come from PFEMDraw:
+  **Boundaries** (sides and groups of nodes picked on a host's mesh, `draw(case; mesh)`; ElastoPlasm passes no mesh)
+  and **Workflow** (the settings' `sequence`, shown when a catalog has `sequence` fields): ElastoPlasm's catalog gives
+  `evolution.analysis` (`static`, `dynamic`), `elastic`, `duration`, `ramp` and `sequence.load_steps`, so its window
+  edits a case's periods there (before Create).
 - A picture to draw on (a scanned section or a map, any image Qt reads), drawn under the grid at an
   adjustable opacity (`Backdrop`: file, pixel size reported by a hidden QML `Image`, lower-left corner and
   width in metres, the height from the aspect). The Domain section starts with a choice, *Domain* (sized by

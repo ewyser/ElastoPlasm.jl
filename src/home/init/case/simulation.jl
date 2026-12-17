@@ -32,7 +32,7 @@ function Solver(case::Case; run=(;), overrides...)
         throw(ArgumentError("run.folder: a simulation's folder is its case's (its run settings) or setup's `folder`"))
     s = case.settings
     options = isempty(o) ? s.options : merge_dicts(s.options, option_labels(config_dict(o)))
-    settings = merge(Dict{String,Any}(s.run), config_dict(run))
+    settings = merge(config_dict(period_run(case)), config_dict(run))   # the case's periods, overridden
     r = solver_run(settings)
     config = (; (k => v for (k, v) ∈ pairs(case_options(options)) if k ∉ get_physics_sections())...)
     haskey(config, :solution) || (config = merge(config, (; solution=quasistatic(r.workflow) ? "implicit" : "explicit")))

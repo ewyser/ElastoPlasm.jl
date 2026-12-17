@@ -162,7 +162,9 @@
         @test length(checks(layered(; solver=(; solution="explicit"), run=(; workflow="elastoquasistatic!"))).errors) == 1
         @test_throws ArgumentError Solver(layered(; solver=(; solution="implicit")))       # an explicit workflow: refused
         @test length(checks(layered(; solver=(; dtype=(; precision="32-bit precision (or single precision)"), basis=(; which="gimpm")))).warnings) == 1
-        @test length(checks(layered(; run=(; tg=20.0))).warnings) == 1
+        @test isempty(checks(layered(; run=(; tg=20.0))).warnings)                         # a case's ramp: at most its period
+        @test length(check_case(layered(), Solver(layered(); run=(; tg=20.0))).warnings) == 1   # a solver's: warned
+        @test Solver(layered(; run=(; tg=20.0))).run.tg == EP.get_run().te
         @test length(checks(mkcase(; L=[20, 10], nel=[10, 10], zones=s.layout.zones, run=(; workflow="elastoquasistatic!"))).warnings) == 1
         @test isempty(check_case(layered(; run=(; tg=20.0))).warnings)                      # a case alone: its physics
     end

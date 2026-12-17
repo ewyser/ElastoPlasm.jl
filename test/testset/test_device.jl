@@ -21,7 +21,7 @@ HAS_JLARRAYS && @eval using JLArrays
             L      = [64.1584, 64.1584/4]
             function short(c; te=0.3)                                    # the same case, its stages shortened
                 s = deepcopy(c.settings)
-                merge!(s.run, Dict("te" => te, "tg" => te, "tep" => te/2))
+                copy!(s.sequence, EP.run_periods(merge(EP.period_run(c), (; te, tg=te, tep=te/2))))   # its periods
                 return Case(c.layout, s)
             end
             # every array of a problem's points, mesh and basis, by path (plain values, such as SVectors, left out)

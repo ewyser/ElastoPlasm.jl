@@ -23,6 +23,16 @@ phi = 0.1308996938995747
 [fields.zone.base]
 T0 = 879.4499999999999
 
+[[evolution.period]]
+analysis = "dynamic"
+duration = 10.0
+elastic = true
+ramp = 10.0
+[[evolution.period]]
+analysis = "dynamic"
+duration = 5.0
+elastic = false
+
 [evolution.sides]
 bottom = "roller"
 left = "roller"
@@ -31,11 +41,6 @@ top = "roller"
 
 [run]
 folder = "slump"
-lstps = 10
-te = 10.0
-tep = 5.0
-tg = 10.0
-workflow = "elastodynamic! + elastoplastic!"
 
 [stab]
 eta_vp = 10000.0

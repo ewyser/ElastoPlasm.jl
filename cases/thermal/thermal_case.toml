@@ -16,6 +16,12 @@ model = "DP"
 [fields]
 T = "on"
 
+[[evolution.period]]
+analysis = "dynamic"
+duration = 5.0
+elastic = true
+ramp = 5.0
+
 [evolution.sides]
 bottom = "fixed"
 left = "fixed"
@@ -36,8 +42,3 @@ what = ["T"]
 
 [run]
 folder = "thermal"
-lstps = 10
-te = 5.0
-tep = 0.0
-tg = 5.0
-workflow = "elastodynamic! + elastoplastic!"

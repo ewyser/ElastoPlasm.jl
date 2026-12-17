@@ -53,6 +53,12 @@ written in the keys of EasyDraw's shared description (`get_shared_keys()`: `[mat
 ElastoPlasm's keys of before (`[case.zone.<name>]`, `[case.defaults]`, `[material]` with `elastic`/`plastic`,
 `run.thermal`) is refused with the key to write; set it up again from its example. `.jld2` files are not affected.
 
+**Format change (case TOML): periods** (Phase 4 step 4a): a case's times, workflow and load steps are its periods,
+`[[evolution.period]]` (`analysis`, `elastic`, `duration`, `ramp`) with `[[sequence.period]]` (`load_steps`), and
+`[run]` holds only the `folder`. A `[run]` with `te`, `tg`, `tep`, `workflow` or `lstps` is refused; set the case up
+again from its example. The examples' files were rewritten so (every run the same; the thermal example's empty plastic
+stage, `tep = 0`, is no longer a second workflow).
+
 **Case files since `refactor-case-in-easydraw`:** the format is unchanged, but a roller side is no longer written
 (`case_settings`; roller is what a side not set is), so the examples' files lost their all-roller `[settings.sides]`;
 read back, every one builds the same problem (each array, bit for bit). EasyDraw's `load_case` refuses a file with

@@ -24,6 +24,16 @@ behaviour = "plastic"
 law = "hencky"
 model = "DP"
 
+[[evolution.period]]
+analysis = "dynamic"
+duration = 10.0
+elastic = true
+ramp = 10.0
+[[evolution.period]]
+analysis = "dynamic"
+duration = 5.0
+elastic = false
+
 [evolution.sides]
 bottom = "fixed"
 left = "roller"
@@ -32,8 +42,3 @@ top = "roller"
 
 [run]
 folder = "collapse"
-lstps = 10
-te = 10.0
-tep = 5.0
-tg = 10.0
-workflow = "elastodynamic! + elastoplastic!"

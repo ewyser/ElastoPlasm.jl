@@ -79,8 +79,9 @@ description (`get_shared_keys()`): `[space]` (the domain and the zones' shapes),
 `[fields.zone.<name>]` (each zone's material constants, initial temperature `T0` and velocity `v0`),
 `[material.defaults]` (the material constants set), `[material.mechanical]` (`law`, `model`, `behaviour`), `[fields]`
 (`T = "on"` for the thermal phase), `[evolution.sides]` (a boundary condition per side, roller where not set), one
-table per option section of ElastoPlasm's (`[basis]`, `[stab]`, `[grf]`, …), `[run]` (`folder`, `te`, `tg`, `tep`,
-`workflow`, `lstps`). EasyDraw's `load_case` reads it back, and the format before (`[domain]`, `[settings.*]`) too; it
+table per option section of ElastoPlasm's (`[basis]`, `[stab]`, `[grf]`, …), `[run]` (`folder`), and the periods,
+`[[evolution.period]]` with ElastoPlasm's `[[sequence.period]]` (`load_steps`), the solver's run settings written as
+periods (`run_periods`). EasyDraw's `load_case` reads it back, and the format before (`[domain]`, `[settings.*]`) too; it
 refuses a file of ElastoPlasm's older format (`bcs`, `[material]`, `[solver]` beside `[domain]`, φ in degrees): set
 such a case up again from its example.
 
@@ -93,8 +94,8 @@ function EasyDraw.save_case(file::AbstractString, case::Case, solver::Solver; fo
     numerics = config_changes(Base.structdiff(c, NamedTuple{(:run,)}), get_default())
     options = Dict{String,Any}(k => v for (k, v) ∈ s.options if k ∈ get_shared_parts() || Symbol(k) ∈ get_physics_sections())
     merge!(options, option_labels(config_dict(numerics)))
-    run = merge(Dict{String,Any}(s.run), config_dict(c.run), Dict{String,Any}("folder" => folder))
+    run = merge(Dict{String,Any}(s.run), Dict{String,Any}("folder" => folder))
     settings = EasyDraw.Settings(; zones=s.zones, defaults=s.defaults, sides=s.sides, options, run, groups=s.groups,
-                                   group_values=s.group_values, sequence=s.sequence)
+                                   group_values=s.group_values, sequence=run_periods(c.run))   # the solver's periods
     return save_case(file, Case(case.layout, settings))
 end

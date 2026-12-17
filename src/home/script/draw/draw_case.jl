@@ -59,7 +59,8 @@ function case_hooks()
     save  = function (c, dir)
         run = merge(c.settings.run, Dict{String,Any}("folder" => dir))             # its runs go to the chosen folder
         s = c.settings
-        written = Case(c.layout, Settings(; zones=s.zones, defaults=s.defaults, sides=s.sides, options=s.options, run))
+        written = Case(c.layout, Settings(; zones=s.zones, defaults=s.defaults, sides=s.sides, options=s.options, run,
+                                           groups=s.groups, group_values=s.group_values, sequence=s.sequence))
         save_case(joinpath(dir, "$(basename(dir))_case.toml"), written)
         return written
     end

@@ -9,7 +9,7 @@
     # catalog, a case's layout in the window and back, and a case drawn through the editor, driven as a user would (its options,
     # run settings, checks and files); then draw_case's window, offscreen
     EP, ED = ElastoPlasm, ElastoPlasm.EasyDraw
-    PAGES = [ED.LayoutPage(), ED.PhysicsPage(), ED.OptionsPage(), ED.CreatePage()]          # draw_case's
+    PAGES = [ED.LayoutPage(), ED.PhysicsPage(), ED.OptionsPage(), ED.WorkflowPage(), ED.CreatePage()]   # draw_case's
     editor(case) = ED.Editor(case; pages=PAGES, catalog=get_catalog(), EP.case_hooks()...)
     click!(e, x, z) = (ED.move!(e, x, z); ED.press!(e, x, z); ED.release!(e))
     opts(c) = EP.config_dict(EP.case_options(c.settings.options))                          # a case's options, as values
@@ -33,9 +33,10 @@
         @test sort([f.key for f ∈ c.zone]) == sort(collect(values(EP.get_shared_keys())))   # the description's that ElastoPlasm reads
         @test all(f -> f.key == shared(:v) || f.default == getfield(get_material(), EP.shared_name(f.key, "")), c.zone)   # its defaults
         @test ED.field(c.zone, shared(:phi)).show_if[1]["material.mechanical.model"] == ["DP", "DPC"] && c.side == "roller"
-        @test [f.key for f ∈ c.run] == ["workflow", "te", "tg", "tep", "lstps"] && ED.field(c.run, "workflow").values == collect(EP.get_workflows())
+        @test [f.key for f ∈ c.sequence] == ["evolution.analysis", "evolution.elastic", "evolution.duration", "evolution.ramp", "sequence.load_steps"]
+        @test c.entry == "period" && isempty(c.run) && ED.field(c.sequence, "evolution.analysis").values == ["static", "dynamic"]   # periods, no run fields
         back = ED.read_catalog(ED.write_catalog(joinpath(mktempdir(), "c.toml"), d))                # as TOML
-        @test all(k -> ED.field_dict.(getfield(back, k)) == ED.field_dict.(getfield(c, k)), (:zone, :options, :run))
+        @test all(k -> ED.field_dict.(getfield(back, k)) == ED.field_dict.(getfield(c, k)), (:zone, :options, :sequence))
     end
     @testset "a case's layout in the window and back, unchanged" begin
         case = mkcase(; L=[20, 4, 10], nel=[20, 4, 10], ni=3, bcs=[:roller :roller; :free :fixed; :fixed :free], thermal=true,
@@ -121,9 +122,10 @@
         @test e.values.options["plot"]["what"] == ["p", "epII"]
         e.values.section = "plot"; ED.set_page!(e, :options); @test occursin("\"plastic strain\"", ED.panel_json(e))           # shown by its readable name
         ED.set_option!(e.values, "material.mechanical.model", findfirst(==("VM"), ED.field(e.values.catalog.options, "material.mechanical.model").values)); ED.set_page!(e, :physics); @test !occursin("φ [°]", ED.panel_json(e))  # von Mises: no friction angle
-        ED.pick_run!(e.values, "workflow", findfirst(==("elastoquasistatic!"), collect(EP.get_workflows())))
-        ED.set_run!(e.values, "lstps", "20"); ED.set_run!(e.values, "lstps", "-1")
-        @test e.values.run["workflow"] == "elastoquasistatic!" && e.values.run["lstps"] == 20
+        @test length(e.values.sequence) == 2                                                 # the default run: two dynamic periods
+        ED.remove_entry!(e.values, 2); ED.remove_entry!(e.values, 1); ED.add_entry!(e.values)  # one equilibrium instead
+        ED.set_entry!(e.values, 1, "sequence.load_steps", "20"); ED.set_entry!(e.values, 1, "sequence.load_steps", "-1")
+        @test e.values.sequence[1]["evolution"]["analysis"] == "static" && e.values.sequence[1]["sequence"]["load_steps"] == 20
         @test occursin("20 load steps", join(ED.checks(e).info))                              # check_case's
         ED.setoption!(e.values.options, "dtype", ["precision"], "32-bit precision (or single precision)")   # a warning: Create… twice
         @test !ED.ready!(e) && occursin("again", e.status[]) && ED.ready!(e)
@@ -136,7 +138,7 @@
         @test Solver(load_case(joinpath(folder, "layers_case.toml"))).run == sc.run          # the file is the case
         e2 = editor(mkcase(; L=[1, 1], nel=[2, 2]))
         ED.load!(e2, joinpath(folder, "layers_case.toml"))                                  # Start from a (case) file
-        @test length(e2.geometry.regions) == 1 && e2.geometry.width == 4.0 && e2.values.run["lstps"] == 20 && e2.geometry.folder == folder
+        @test length(e2.geometry.regions) == 1 && e2.geometry.width == 4.0 && e2.values.sequence[1]["sequence"]["load_steps"] == 20 && e2.geometry.folder == folder
         @test opts(Case(ED.current_layout(e2), ED.current_settings(e2))) == opts(c)
     end
     ENV["QT_QPA_PLATFORM"] = get(ENV, "QT_QPA_PLATFORM", "offscreen"); ENV["QT_QUICK_BACKEND"] = "software"
@@ -144,7 +146,7 @@
         d = mktempdir()
         case = mkcase(; L=[20.0, 10.0], nel=[20, 10], bcs=[:roller :roller; :fixed :free],
                      zones=[Zone("soil", Block([0, 0], [20, 6])), Zone("rock", Block([0, 0], [20, 2]))], properties=Dict("rock" => (; E=5e7)))
-        all4 = [:layout, :physics, :options, :create]
+        all4 = [:layout, :physics, :options, :workflow, :create]
         @test isnothing(draw_case(case; shots=(d, all4)))                                      # closes itself; no Create…: nothing
         @test all(k -> isfile(joinpath(d, "$k.png")), all4)
         @test isnothing(assign_case(case; shots=(d, [:physics]))) && isfile(joinpath(d, "physics.png"))   # the values only
