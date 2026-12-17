@@ -270,10 +270,9 @@
   are left under `src/`, and `MeshSolidPhase.oobp`/`.p` (the removed u–P path), `PerfectlyElastic` and
   `DynamicRelaxationSolver` are removed. The audit after Phase 4 step 4 (2026-12-17) removed `boot/needs/distributed.jl`
   (a multi-rank domain decomposition nothing called, exporting a `set_dispatch` that did not exist) and the compiled
-  solver's `run` field (written per period, never read). Still open: the unread fields under "Type writing" above;
-  dependencies loaded by `src` but unused there, `Test`, `Pkg` and `Revise` (`boot.jl`), and `BenchmarkTools`, a
-  dependency only `test_performance.jl` uses (it belongs in `[extras]`); removing them changes the Manifest (restore
-  its Julia version lines, `gotchas.md`). Kept on purpose: `run_periods`/`period_run`/`get_workflows()`, the run
+  solver's `run` field (written per period, never read), then dropped the dependencies `Test`, `Pkg`, `Revise` (loaded by
+  `boot.jl`, unused) and `BenchmarkTools` (`Test` and `BenchmarkTools` now test-only, `[extras]`). Still open: the
+  unread fields under "Type writing" above. Kept on purpose: `run_periods`/`period_run`/`get_workflows()`, the run
   settings in code (`case_settings(run=…)`, the examples' `workflow`), until a case in code writes periods directly.
 - **`_fast` kernels and the `perf` config section — removed.** `deform_fast`/`elast_fast`
   (hand-unrolled 2D/3D scalar versions, a legacy port of the original C code) were only
