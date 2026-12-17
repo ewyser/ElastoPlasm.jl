@@ -9,6 +9,13 @@ ni = 2
     name = "material"
     shape = "block"
 
+[material.mechanical]
+law = "hencky"
+model = "DP"
+
+[fields]
+T = "on"
+
 [evolution.sides]
 bottom = "fixed"
 left = "fixed"
@@ -33,5 +40,4 @@ lstps = 10
 te = 5.0
 tep = 0.0
 tg = 5.0
-thermal = true
 workflow = "elastodynamic! + elastoplastic!"

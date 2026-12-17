@@ -9,20 +9,26 @@ ni = 2
     name = "block"
     shape = "block"
 
-[material]
-elastic = "hencky"
-plastic = "DP"
+[material.defaults]
+rho_s = 2650.0
+
+    [material.defaults.mechanical]
+    E = 840000.0
+    c0 = 0.0
+    cr = 0.0
+    nu = 0.3
+    phi = 0.3455751918948773
+
+[material.mechanical]
+behaviour = "plastic"
+law = "hencky"
+model = "DP"
 
 [evolution.sides]
 bottom = "fixed"
-
-[case.defaults]
-E = 840000.0
-c0 = 0.0
-cr = 0.0
-nu = 0.3
-phi = 0.3455751918948773
-rho0 = 2650.0
+left = "roller"
+right = "roller"
+top = "roller"
 
 [run]
 folder = "collapse"

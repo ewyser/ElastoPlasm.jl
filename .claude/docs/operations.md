@@ -115,10 +115,13 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   `load_settings`, `save_settings`, `Case`, `save_case`, `load_case` are re-exported by `using ElastoPlasm`. In code,
   a case is `Case(Layout(; L, nel, ni, zones), case_settings(; properties, material, bcs, solver, thermal, run))`
   (`Case(; …)` until `refactor-case-in-easydraw`; ElastoPlasm cannot add a keyword constructor to EasyDraw's type);
-  `case_settings` writes ElastoPlasm's typed keywords as plain settings and checks the options and run settings:
-  - `properties`: by zone name, `Dict("base" => (; phi=…, T=…))`, any `get_material()` key or `v`; the settings' `zones`;
+  `case_settings` writes ElastoPlasm's typed keywords as plain settings, **in the keys of EasyDraw's shared
+  description** (since Phase 4 step 2 of `feat-continuum`; `get_shared_keys()`), and checks the options and run settings:
+  - `properties`: by zone name, `Dict("base" => (; phi=…, T=…))`, any `get_material()` key or `v`; the settings' `zones`,
+    each under its shared key (`E` → `material.mechanical.E`, `rho0` → `material.rho_s`, `sigt` → `material.mechanical.sigma_t`,
+    `n0` → `material.n0`, `T` → `fields.T0`, `cp` → `material.thermal.cs`, `k` → `material.thermal.kappa_s`, `v` → `fields.v0`);
   - `material`: overrides of `get_material()` (E, nu, rho0, c0, cr, phi, Hp, sigt, n0, T, cp, k; SI, angles in radians), the
-    settings' `defaults`;
+    settings' `defaults`, likewise (a velocity among the defaults only at rest: the window writes every zone value's default);
   - `bcs`: one `[lower upper]` row per axis, `:free`/`:roller`/`:fixed` (`bcs` passed among the solver options moves
     here), the settings' `sides` through `side_axes`: x `left`/`right`, z `bottom`/`top`, and with 3 rows y
     `front`/`back`; **a roller side is not written** (roller is what a side not set is), so no dimension is needed and
@@ -126,9 +129,15 @@ save_case("layers.toml", case); case = load_case("layers.toml")
     refused (`check_settings`: no front/back in 2D);
   - `solver`: option overrides, physics and numerics alike, the settings' `options` in their file form
     (`option_labels`; checked against `get_default()`; `case_physics` reads the physics as `laws` and `grf`,
-    `Solver(case)` the numerics). Every example's options round-trip exactly;
-  - `thermal`, `run`: the settings' `run`, every `get_run()` setting (`folder`, `te`, `tg`, `tep`, `workflow` ∈ `get_workflows()`,
-    `lstps`) and `thermal` when true; `Solver(case)` reads all but the folder as `solver.run` (`solver_run`). The
+    `Solver(case)` the numerics). The laws `material = (; elastic, plastic)` become the shared options
+    `material.mechanical.law` and `.model` (with `behaviour = "plastic"`; `law_options`); ElastoPlasm reads them back
+    as the section `material` (`shared_options`, `case_options`). Of the shared parts' options it reads only those,
+    `fields.u` (on), `fields.T`, `fields.pw` (off) and `evolution.G` (9.81); any other (water, ice, freezing, …) is
+    refused, and so are its older keys, named with the shared one to write. `behaviour` is read but not used yet (the
+    workflow says which stages are plastic). Every example's options round-trip exactly;
+  - `thermal`: the shared option `fields.T = "on"` (until Phase 4 step 2 the run setting `thermal`, now refused);
+  - `run`: the settings' `run`, every `get_run()` setting (`folder`, `te`, `tg`, `tep`, `workflow` ∈ `get_workflows()`,
+    `lstps`); `Solver(case)` reads all but the folder as `solver.run` (`solver_run`). The
     folder is the case's, `case_folder(case)`: where `setup` writes the simulation and the case TOML, named
     after its last part, a name under `dump/` or a path; without one in `run`, the layout's own folder (a file's). It
     is not the solver's, or one solver used on two cases would write both into one folder.
@@ -157,12 +166,15 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   `save_layout(file, layout, settings)`, `load_layout` + `load_settings`), SI throughout (φ in radians): the geometry
   **by part** (EasyDraw's format since `feat-continuum`, from PFEMDraw): `[space]` (`L`, `nel`, `ni`) with
   `[[space.zone]]` (name, `shape = "polygon"`/`"block"`/`"ball"`); each value in the table of its key's first part,
-  a key without a dot in the part `case`: `[case.zone.<name>]` (each zone's constants), `[case.defaults]` (the material
-  overrides), `[evolution.sides]`, one table per option section, `[material]` (the laws), `[basis]`, … (booleans, numbers and number lists as such, other
-  values as their `get_option()` label, quantities by key; `option_value` maps back and accepts any number for a numeric
-  option), `[run]` (with `thermal`). The parts `case` and `evolution` are interim: the shared description
-  (EasyDraw's `description_catalog()`, Phase 3 of `feat-continuum`) has its keys under `material.*`, `fields.*`,
-  `evolution.*`, which the examples' files take in Phase 4 step 2. Geometry and settings can also be files of their own
+  the physics in the shared description's keys: `[material.zone.<name>]` and `[material.zone.<name>.mechanical]`,
+  `[fields.zone.<name>]` (each zone's constants, `T0`, `v0`), `[material.defaults]` (the material overrides),
+  `[material.mechanical]` (`law`, `model`, `behaviour`), `[fields]` (`T = "on"`), `[evolution.sides]` (the examples'
+  files write every side, as the shared default is free while ElastoPlasm's is roller); then one table per ElastoPlasm
+  option section, `[basis]`, `[stab]`, `[grf]`, … (booleans, numbers and number lists as such, other values as their
+  `get_option()` label, quantities by key; `option_value` maps back and accepts any number for a numeric option), and
+  `[run]`. The examples' files were rewritten in these keys on 2026-12-17 (`cases/make_cases.jl` says how), each setup
+  bit-identical; a file in ElastoPlasm's own keys of before (`[case.zone.<name>]`, `[material]` with `elastic`/`plastic`,
+  `run.thermal`) is refused, naming the key to write. Geometry and settings can also be files of their own
   (`save_layout(file, case.layout)`, `save_settings(file, case.settings)`, `load_case(geometry, settings)`). A file of
   the format before (`[domain]`, `[[zone]]`, `[settings.*]`), or of the one before that (values inline in `[[zone]]`,
   top-level `[sides]` …), still loads, through EasyDraw. `load_case` refuses a case file of the older format (`bcs`,

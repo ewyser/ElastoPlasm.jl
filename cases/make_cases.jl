@@ -2,6 +2,11 @@
 # until they became loaders of these files (ElastoPlasm before `feat-continuum`). Kept as the record of how each file
 # was made; edit the files themselves (by hand, or in the window: draw_case(load_case(file))), not this script, which
 # needs that older ElastoPlasm to run. From the repository's root: julia --project=. cases/make_cases.jl
+# The files it wrote held ElastoPlasm's own keys (`[case.zone.<name>]`, `[case.defaults]`, `[material]` with
+# `elastic`/`plastic`, `run.thermal`); on 2026-12-17 (`feat-continuum`, Phase 4 step 2) they were rewritten in the keys of
+# EasyDraw's shared description (`get_shared_keys()`: `[material.zone.<name>]`, `[fields.zone.<name>]`,
+# `[material.mechanical]` with `law`/`model`/`behaviour`, `fields.T = "on"`) with every side written, each example's
+# setup bit-identical (`test_setup`).
 using ElastoPlasm
 const EP = ElastoPlasm
 

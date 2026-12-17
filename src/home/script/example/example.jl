@@ -44,7 +44,9 @@ function load_example(name::AbstractString, nel=nothing; width=nothing, folder=n
         sides = case_sides(Symbol.(solver.bcs.dirichlet))
         solver = Base.structdiff(solver, NamedTuple{(:bcs,)})
     end
-    options = merge_options(s.options, option_labels(config_dict(solver)))
+    laws = haskey(solver, :material) ? law_options(solver.material) : Dict{String,Any}()
+    solver = Base.structdiff(solver, NamedTuple{(:material,)})
+    options = merge_options(merge_options(s.options, option_labels(config_dict(solver))), laws)
     case_options(options)                                    # checked: an unknown option errors here
     run = copy(s.run)
     isnothing(folder) || (run["folder"] = folder)

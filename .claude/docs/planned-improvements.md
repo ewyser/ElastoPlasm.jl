@@ -500,7 +500,9 @@
   files leave roller sides out today, so they must write them once they use the shared keys). ElastoPlasm does not
   read it yet. Phase 4 is planned in seven steps (`~/.claude/plans/lexical-kindling-riddle-of-fb1b91e2-…md`);
   step 1 is done: an initial velocity by zone in the description (`fields.v0`, `Fields.v0`), which the collision
-  example needs. Left: (4) ElastoPlasm on the full API (`discretize`, `sequence`, `solve!`; a period static → dynamic
+  example needs. Step 2 is done: ElastoPlasm reads and writes a case's physics in the shared keys (`get_shared_keys()`,
+  `shared_options`; `get_catalog()` built from `description_catalog()`), the examples' files rewritten in them, every
+  setup bit-identical; `case_physics`, `Problem` and the run settings are unchanged until steps 3–4. Left: (4) ElastoPlasm on the full API (`discretize`, `sequence`, `solve!`; a period static → dynamic
   relaxation, dynamic → explicit), its examples in the shared keys, with the shared meanings decided on 2026-11-14 (von
   Mises `c0` as √J₂, so κ = √2·c0; 2D Drucker–Prager by Popov et al. Eq 13, which changes results; `rho_s` and `n0`
   instead of `rho0`); planned with a before/after class diagram first. Not in the description yet: displacements and loads

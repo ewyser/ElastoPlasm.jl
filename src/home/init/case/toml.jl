@@ -71,14 +71,16 @@ config_dict(x) = x isa NamedTuple || x isa AbstractDict ? Dict{String,Any}(strin
 Write a case as `solver` solves it (what `setup` writes beside a simulation): EasyDraw's `save_case`
 (the layout with its settings, SI throughout, φ in radians), with the settings' numerical options replaced by the
 solver's (those that differ from `get_default()`, as their `get_option()` labels, `option_labels`) and its run settings
-with `folder`, so that `Solver(load_case(file))` is the same solver. The physics options (`material`, `grf`) are the
-case's.
+with `folder`, so that `Solver(load_case(file))` is the same solver. The physics options (the shared description's
+parts, `get_shared_parts()`, and `grf`) are the case's.
 
-A case file is written by part (EasyDraw's format since 2026-12-16): `[space]` (the domain and the zones' shapes),
-`[case.zone.<name>]` (each zone's material constants or velocity `v`), `[case.defaults]` (the material constants set),
-`[evolution.sides]` (a boundary condition per side, roller where not set), one table per option section
-(`[material]` for the laws, `[basis]`, `[stab]`, …), `[run]` (`folder`, `te`, `tg`, `tep`, `workflow`, `lstps`, and
-`thermal` when true). EasyDraw's `load_case` reads it back, and the format before (`[domain]`, `[settings.*]`) too; it
+A case file is written by part (EasyDraw's format since 2026-12-16), its physics in the keys of EasyDraw's shared
+description (`get_shared_keys()`): `[space]` (the domain and the zones' shapes), `[material.zone.<name>]` and
+`[fields.zone.<name>]` (each zone's material constants, initial temperature `T0` and velocity `v0`),
+`[material.defaults]` (the material constants set), `[material.mechanical]` (`law`, `model`, `behaviour`), `[fields]`
+(`T = "on"` for the thermal phase), `[evolution.sides]` (a boundary condition per side, roller where not set), one
+table per option section of ElastoPlasm's (`[basis]`, `[stab]`, `[grf]`, …), `[run]` (`folder`, `te`, `tg`, `tep`,
+`workflow`, `lstps`). EasyDraw's `load_case` reads it back, and the format before (`[domain]`, `[settings.*]`) too; it
 refuses a file of ElastoPlasm's older format (`bcs`, `[material]`, `[solver]` beside `[domain]`, φ in degrees): set
 such a case up again from its example.
 
@@ -89,7 +91,7 @@ function EasyDraw.save_case(file::AbstractString, case::Case, solver::Solver; fo
     s = case.settings
     c = solver_config(solver)
     numerics = config_changes(Base.structdiff(c, NamedTuple{(:run,)}), get_default())
-    options = Dict{String,Any}(k => v for (k, v) ∈ s.options if Symbol(k) ∈ get_physics_sections())
+    options = Dict{String,Any}(k => v for (k, v) ∈ s.options if k ∈ get_shared_parts() || Symbol(k) ∈ get_physics_sections())
     merge!(options, option_labels(config_dict(numerics)))
     run = merge(Dict{String,Any}(s.run), config_dict(c.run), Dict{String,Any}("folder" => folder))
     settings = EasyDraw.Settings(; zones=s.zones, defaults=s.defaults, sides=s.sides, options, run, groups=s.groups,

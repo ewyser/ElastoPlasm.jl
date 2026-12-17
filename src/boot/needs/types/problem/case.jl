@@ -23,6 +23,88 @@ end
 function get_zone_properties()
     return (keys(get_material())..., :v)
 end
+
+"""
+    get_shared_keys() -> NamedTuple
+
+The keys of EasyDraw's shared description (`description_catalog()`) that a case's zones and defaults set, by
+ElastoPlasm's name (`get_zone_properties()`): a case file writes the shared key, ElastoPlasm reads it under its own
+name (`case_physics`). `rho0` is the grain density, the description's `rho_s`; `sigt`, the tensile strength, its
+`sigma_t`; `T`, `cp`, `k` its initial temperature `T0`, solid heat capacity `cs` and conductivity `kappa_s`; `v`, the
+initial velocity, its `v0`.
+"""
+function get_shared_keys()
+    return (; E="material.mechanical.E", nu="material.mechanical.nu", rho0="material.rho_s", c0="material.mechanical.c0",
+              cr="material.mechanical.cr", phi="material.mechanical.phi", Hp="material.mechanical.Hp",
+              sigt="material.mechanical.sigma_t", n0="material.n0", T="fields.T0", cp="material.thermal.cs",
+              k="material.thermal.kappa_s", v="fields.v0")
+end
+# ElastoPlasm's name of the shared key `key`, set by `what` (a zone, the defaults); a key it does not read is refused,
+# and one of its older keys (`E`, `rho0`, …) named with the shared key to write instead
+function shared_name(key::AbstractString, what::AbstractString)
+    table = get_shared_keys()
+    for (name, shared) ∈ pairs(table)
+        shared == key && return name
+    end
+    old = Symbol(key)
+    hint = haskey(table, old) ? " (ElastoPlasm's older key: write $(getfield(table, old)))" : ""
+    throw(ArgumentError("$what: $key is not read by ElastoPlasm$hint; it reads $(collect(values(table)))"))
+end
+# the parts of a case's options that are EasyDraw's shared description; the others are ElastoPlasm's own sections
+function get_shared_parts()
+    return ("material", "fields", "evolution")
+end
+
+"""
+    shared_options(options) -> NamedTuple
+
+What ElastoPlasm reads of the shared description's options in a case's `options`: `laws`, `(; plastic, elastic)` as
+far as set (`material.mechanical.model`, `material.mechanical.law`), and `thermal`, whether `fields.T` is `"on"`.
+`material.mechanical.behaviour` is read but not used yet (the workflow says which stages are plastic).
+
+# Throws
+- `ArgumentError`: an option of the shared parts it does not read (water, ice, freezing, …; ElastoPlasm's older
+  `material.elastic`/`material.plastic`), `fields.u` off, `fields.pw` on, or a gravity `evolution.G` other than 9.81.
+"""
+function shared_options(options)
+    flat = Dict{String,Any}()
+    for part ∈ get_shared_parts()
+        haskey(options, part) && merge!(flat, EasyDraw.leaves(options[part], part))
+    end
+    known = ("material.mechanical.law", "material.mechanical.model", "material.mechanical.behaviour", "fields.u",
+             "fields.T", "fields.pw", "evolution.G")
+    bad = setdiff(keys(flat), known)
+    isempty(bad) || throw(ArgumentError("options $(sort(collect(bad))): not read by ElastoPlasm; it reads $(known)"))
+    get(flat, "fields.u", "on") == "on" || throw(ArgumentError("fields.u = \"off\": ElastoPlasm always solves the displacement"))
+    get(flat, "fields.pw", "off") == "off" || throw(ArgumentError("fields.pw = \"on\": ElastoPlasm has no pore pressure"))
+    Float64(get(flat, "evolution.G", 9.81)) == 9.81 || throw(ArgumentError("evolution.G: ElastoPlasm's gravity is 9.81 m/s²"))
+    T = get(flat, "fields.T", "off")
+    T ∈ ("on", "off") || throw(ArgumentError("fields.T = \"$T\" is not \"on\" or \"off\""))
+    get(flat, "material.mechanical.behaviour", "elastic") ∈ ("elastic", "plastic") ||
+        throw(ArgumentError("material.mechanical.behaviour is \"elastic\" or \"plastic\""))
+    laws = (; (name => flat[key] for (name, key) ∈ ((:plastic, "material.mechanical.model"), (:elastic, "material.mechanical.law"))
+                if haskey(flat, key))...)
+    return (; laws, thermal=T == "on")
+end
+# a solver's `material` section, `(; elastic, plastic)`, written in the shared keys: the law, and the model of a
+# plastic material
+function law_options(material)
+    m = named_tuple(material)
+    mechanical = Dict{String,Any}()
+    haskey(m, :elastic) && (mechanical["law"] = m.elastic)
+    if haskey(m, :plastic)
+        mechanical["model"] = m.plastic
+        mechanical["behaviour"] = "plastic"
+    end
+    return Dict{String,Any}("material" => Dict{String,Any}("mechanical" => mechanical))
+end
+# constants by ElastoPlasm's name written under the shared keys; a name ElastoPlasm does not know is refused
+function shared_values(values)
+    table = get_shared_keys()
+    unknown = [k for k ∈ keys(values) if !haskey(table, Symbol(k))]
+    isempty(unknown) || throw(ArgumentError("unknown material constants $(unknown); known: $(keys(table))"))
+    return Dict{String,Any}(getfield(table, Symbol(k)) => v for (k, v) ∈ pairs(values))
+end
 # the default run settings of a case: output folder under dump/, times [s] for `setup_time` (elastic stage, gravity
 # ramp, plastic stage), workflow (`get_workflows()`), load steps of the quasi-static workflows
 function get_run()
@@ -42,14 +124,16 @@ end
 A case's settings written in ElastoPlasm's terms, for `Case(layout, case_settings(; …))` (EasyDraw's `Case`: the
 layout is the geometry, these are its values):
 - `properties`: each zone's constants, by zone name: `Dict("rock" => (; E=5e7, phi=30π/180))`, any `get_material()`
-  key or an initial velocity `v`;
-- `material`: overrides of `get_material()` (SI, angles in radians), the settings' `defaults`;
+  key or an initial velocity `v`, written under the shared keys (`get_shared_keys()`);
+- `material`: overrides of `get_material()` (SI, angles in radians), the settings' `defaults`, likewise;
 - `bcs`: the boundary conditions, one `[lower upper]` row per axis (x, z; or x, y, z), each `:free`, `:roller` or
   `:fixed`, or `solver.bcs.dirichlet` as the solver options give them; the settings' `sides`, a roller side left out
   (a side not set is roller);
 - `solver`: overrides of `get_default()`, the physics (`material`, `grf`) and the numerics alike, written in their
-  file form (`option_labels`);
-- `thermal`, `run`: the run settings, every `get_run()` one (`case_run`), with `thermal` when true.
+  file form (`option_labels`); the laws `material = (; elastic, plastic)` in the shared keys (`law_options`:
+  `material.mechanical.law`, `.model`, with `behaviour = "plastic"`);
+- `thermal`: the thermal phase, the shared option `fields.T = "on"`;
+- `run`: the run settings, every `get_run()` one (`case_run`).
 
 # Throws
 - `ArgumentError`: for an unknown or invalid option or run setting, or a `bcs` that is not 2×2 or 3×2.
@@ -61,12 +145,14 @@ function case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;
         s = Base.structdiff(s, NamedTuple{(:bcs,)})
     end
     sides    = isnothing(bcs) ? Dict{String,String}() : case_sides(Symbol.(bcs))
-    defaults = Dict{String,Any}(string(k) => v for (k, v) ∈ pairs(named_tuple(material)))
-    options  = option_labels(config_dict(s))
+    zones    = Dict{String,Dict{String,Any}}(name => shared_values(named_tuple(p)) for (name, p) ∈ properties)
+    defaults = shared_values(named_tuple(material))
+    laws     = haskey(s, :material) ? law_options(s.material) : Dict{String,Any}()
+    s        = Base.structdiff(s, NamedTuple{(:material,)})
+    options  = merge_options(option_labels(config_dict(s)), laws)
+    thermal && (options = merge_options(options, Dict{String,Any}("fields" => Dict{String,Any}("T" => "on"))))
     case_options(options)                                    # checked: an unknown option errors here, not at setup
-    r = config_dict(case_run(run))
-    thermal && (r["thermal"] = true)
-    return EasyDraw.Settings(; zones=properties, defaults, sides, options, run=r)
+    return EasyDraw.Settings(; zones, defaults, sides, options, run=config_dict(case_run(run)))
 end
 # the sides of a `bcs` matrix, one [lower upper] row per axis (its rows give the dimension), a roller side left out:
 # what a side not set is (`case_bcs`)
@@ -92,11 +178,14 @@ and the mesh from. A case (EasyDraw's `Case`: a layout with its settings) gives 
   `"improved_hencky"` or `"hypoelastic"`) and `material.plastic` (`"DP"`, `"VM"` or `"DPC"`), `get_default()`'s where not set.
 - `grf::NamedTuple`: the random field of the cohesion, `(; status, covariance, param)`: the options `grf`,
   `get_default()`'s where not set.
-- `thermal::Bool`: whether to build the thermal phase: the run setting `thermal`, false when absent.
+- `thermal::Bool`: whether to build the thermal phase: the shared option `fields.T`, `"on"`.
+
+A case's values are written in the keys of EasyDraw's shared description (`get_shared_keys()`, `shared_options`):
+this reads them under ElastoPlasm's names.
 
 # Throws
-- `ArgumentError`: when a zone sets something other than a material constant or a velocity `v`, a default is not a
-  material constant, a side's kind is not one of `get_boundary_kinds()`, or an option or a run setting is unknown or
+- `ArgumentError`: when a zone sets something other than a material constant or a velocity `v` (by their shared
+  keys; an older key is named with the one to write), a default is not a material constant, a side's kind is not one of `get_boundary_kinds()`, or an option or a run setting is unknown or
   invalid (all are checked, the numerical ones too, which `Solver(case)` reads).
 """
 function case_physics(case::Case)
@@ -107,7 +196,7 @@ function case_physics(case::Case)
     laws = haskey(options, :material) ? merge_config(d.material, options.material; path="material.") : d.material
     grf  = haskey(options, :grf) ? merge_config(d.grf, options.grf; path="grf.") : d.grf
     return (; material=case_material(s.defaults), properties=case_properties(s.zones), bcs=case_bcs(s.sides, length(l.L)),
-              laws, grf, thermal=Bool(get(s.run, "thermal", false)))
+              laws, grf, thermal=shared_options(s.options).thermal)
 end
 
 # the sides of a D-dimensional domain, each as its axis and end (1: lower, 2: upper) in `bcs`
@@ -125,7 +214,7 @@ end
 function case_properties(zones)
     out, known = Dict{String,NamedTuple}(), get_zone_properties()
     for (name, values) ∈ zones
-        p   = Dict{Symbol,Any}(Symbol(k) => v for (k, v) ∈ values)
+        p   = Dict{Symbol,Any}(shared_name(k, "zone \"$name\"") => v for (k, v) ∈ values)
         bad = setdiff(keys(p), known)
         isempty(bad) || throw(ArgumentError("zone \"$name\": unknown properties $(collect(bad)); known: $(known)"))
         all(((k, v),) -> k == :v ? v isa Vector{Float64} : v isa Float64, p) ||
@@ -134,9 +223,12 @@ function case_properties(zones)
     end
     return out
 end
-# the material: `get_material()` with the layout's defaults
+# the material: `get_material()` with the layout's defaults; a velocity among them (the window writes every zone value's
+# default) only at rest, a zone's own velocity being its `v`
 function case_material(defaults)
-    m, d = Dict{Symbol,Any}(Symbol(k) => v for (k, v) ∈ defaults), get_material()
+    m, d = Dict{Symbol,Any}(shared_name(k, "the defaults") => v for (k, v) ∈ defaults), get_material()
+    v = pop!(m, :v, Float64[])
+    all(iszero, v) || throw(ArgumentError("the defaults: an initial velocity $(getfield(get_shared_keys(), :v)) is a zone's"))
     bad  = setdiff(keys(m), keys(d))
     isempty(bad) || throw(ArgumentError("unknown material constants $(collect(bad)); known: $(keys(d))"))
     return (; (k => Float64(get(m, k, getfield(d, k))) for k ∈ keys(d))...)
@@ -155,18 +247,21 @@ end
 function get_physics_sections()
     return (:material, :grf)
 end
-# a case's options as values, checked against get_default() (an unknown field errors)
+# a case's options as values: ElastoPlasm's own sections, and the laws the shared description sets as the section
+# `material` (`shared_options`), checked against get_default() (an unknown field errors)
 function case_options(options)
-    s = named_tuple(option_values(options))
+    own  = Dict{String,Any}(k => v for (k, v) ∈ options if k ∉ get_shared_parts())
+    s    = named_tuple(option_values(own))
+    laws = shared_options(options).laws
+    isempty(laws) || (s = merge(s, (; material=laws)))
     merge_config(get_default(), s)
     return s
 end
 
-# the run settings of a layout's settings: `get_run()` with them (`thermal` aside); the folder, when they set none, the
-# layout's own (a file's)
+# the run settings of a layout's settings: `get_run()` with them; the folder, when they set none, the layout's own (a
+# file's)
 function case_run(l::EasyDraw.Layout, s::EasyDraw.Settings)
     run = Dict{String,Any}(s.run)
-    delete!(run, "thermal")
     haskey(run, "folder") || isempty(l.folder) || (run["folder"] = l.folder)
     return case_run(run)
 end
@@ -189,6 +284,8 @@ defaults; `workflow` is one of `get_workflows()`. The `fid`/`dir` of older cases
 """
 function case_run(run)
     default, workflows = get_run(), get_workflows()
+    any(k -> string(k) == "thermal", keys(run)) &&
+        throw(ArgumentError("run.thermal: ElastoPlasm's older setting; set the shared option fields.T = \"on\""))
     unknown = setdiff(string.(keys(run)), [string.(keys(default))..., "fid", "dir"])
     isempty(unknown) || throw(ArgumentError("unknown run settings $(unknown); known: $(string.(keys(default)))"))
     val(k, d=getfield(default, k)) = run isa AbstractDict ? get(run, string(k), get(run, k, d)) : get(run, k, d)

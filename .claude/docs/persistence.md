@@ -46,6 +46,13 @@ parts: `[space]` (the domain, `[[space.zone]]`, `[[space.group]]`), each value i
 option section, `[material]`, `[basis]`, …; `[run]`). Files written before (`[domain]`, `[settings.*]`) still load.
 The examples' files (`cases/`) are in this format.
 
+**Format change (case TOML): the shared keys** (`feat-continuum`, Phase 4 step 2, 2026-12-17): a case's physics is
+written in the keys of EasyDraw's shared description (`get_shared_keys()`: `[material.zone.<name>.mechanical]`,
+`[material.zone.<name>]` for `rho_s`/`n0`, `[fields.zone.<name>]` for `T0`/`v0`, `[material.defaults]`,
+`[material.mechanical]` with `law`/`model`/`behaviour`, `fields.T = "on"` instead of `run.thermal`). A file in
+ElastoPlasm's keys of before (`[case.zone.<name>]`, `[case.defaults]`, `[material]` with `elastic`/`plastic`,
+`run.thermal`) is refused with the key to write; set it up again from its example. `.jld2` files are not affected.
+
 **Case files since `refactor-case-in-easydraw`:** the format is unchanged, but a roller side is no longer written
 (`case_settings`; roller is what a side not set is), so the examples' files lost their all-roller `[settings.sides]`;
 read back, every one builds the same problem (each array, bit for bit). EasyDraw's `load_case` refuses a file with

@@ -35,7 +35,12 @@
         l, t = s.layout, s.settings
         @test fieldnames(typeof(l.zones[1])) == (:name, :shape) && case_physics(s).properties == Dict("a" => (; E=5e6))   # geometry; values by name
         @test t.sides == Dict("bottom" => "fixed", "top" => "free")                         # a roller side: not written
-        @test t.defaults == Dict("c0" => 1.0e3) && t.options == Dict("basis" => Dict("which" => "gimpm")) && t.run["thermal"]
+        @test t.defaults == Dict("material.mechanical.c0" => 1.0e3) && t.options == Dict("basis" => Dict("which" => "gimpm"), "fields" => Dict("T" => "on"))   # shared keys
+        @test case_physics(s).thermal && !haskey(t.run, "thermal")
+        @test_throws ArgumentError case_physics(Case(l, Settings(; zones=Dict("a" => Dict("E" => 1.0)))))       # an older key: refused, named
+        @test_throws ArgumentError case_physics(Case(l, Settings(; options=Dict("material" => Dict("plastic" => "VM")))))
+        @test_throws ArgumentError case_physics(Case(l, Settings(; options=Dict("fields" => Dict("pw" => "on")))))   # not ElastoPlasm's
+        @test_throws ArgumentError case_physics(Case(l, Settings(; run=Dict("thermal" => true))))
         r = Case(l, t)                                                                       # the two alone: the same case
         @test case_physics(r) == case_physics(s)
         t.sides["bottom"] = "free"; push!(l.zones, Zone("b", Block([0, 0], [1, 1])))         # change what was given
@@ -65,7 +70,7 @@
         pa, pb = Problem(s, a), Problem(s, b)                                                # one case, two solvers
         @test pa.mpts.x == pb.mpts.x && pa.basis.kind isa EP.BSplineBasis && pb.basis.kind isa EP.GimpBasis
         @test pa.time.te == 1.0 && pb.time.te == 2.0
-        dp = Case(s.layout, (t = deepcopy(s.settings); t.options["material"] = Dict("plastic" => "DP"); t))
+        dp = Case(s.layout, (t = deepcopy(s.settings); t.options["material"] = Dict("mechanical" => Dict("model" => "DP", "behaviour" => "plastic")); t))
         pd = Problem(dp, a)                                                                  # one solver, two cases
         @test pd.solver === a && EP.laws(pd.mpts).plastic == "DP" && EP.laws(pa.mpts).plastic == "VM"   # each case's laws
         @test eltype(pd.mpts.s.cmp) <: EP.DruckerPrager && eltype(pa.mpts.s.cmp) <: EP.VonMises

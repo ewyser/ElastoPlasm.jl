@@ -9,23 +9,32 @@ ni = 2
     name = "block"
     shape = "block"
 
-[material]
-elastic = "hencky"
-plastic = "VM"
+[material.defaults]
+rho_s = 1111.111111111111
+
+    [material.defaults.mechanical]
+    E = 1.0e6
+    c0 = 20000.0
+    cr = 20000.0
+    nu = 0.3
+    phi = 0.3455751918948773
+
+[material.mechanical]
+behaviour = "plastic"
+law = "hencky"
+model = "VM"
+
+[evolution.sides]
+bottom = "roller"
+left = "roller"
+right = "roller"
+top = "roller"
 
 [basis]
 C_pf = 1.0
 domain = "stretch"
 trsfr = "std"
 which = "gimpm"
-
-[case.defaults]
-E = 1.0e6
-c0 = 20000.0
-cr = 20000.0
-nu = 0.3
-phi = 0.3455751918948773
-rho0 = 1111.111111111111
 
 [plot]
 dpi = 500

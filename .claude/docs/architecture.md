@@ -143,9 +143,10 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   `save_case`/`load_case` (EasyDraw's; geometry and settings may also be separate files, `load_case(geometry,
   settings)`; a file with top-level tables a case file does not have, such as ElastoPlasm's older `bcs`/`material`/
   `solver`, is refused). **ElastoPlasm reads it** (`src/boot/needs/types/problem/case.jl`): `case_physics(case)`, the
-  typed reading of its physics, checked (`material`: `get_material()` with the defaults; `properties`: each zone's
-  constants by name, against `get_zone_properties()`; `bcs`: the sides, `side_axes`; `laws`: `(; elastic, plastic)`, the
-  options' `material` section over `get_default()`'s; `grf`, likewise; `thermal`; it checks the numerical options and
+  typed reading of its physics, checked, from the keys of EasyDraw's shared description (`get_shared_keys()`,
+  `shared_options`, since Phase 4 step 2) under ElastoPlasm's names (`material`: `get_material()` with the defaults;
+  `properties`: each zone's constants by name, against `get_zone_properties()`; `bcs`: the sides, `side_axes`; `laws`:
+  `(; elastic, plastic)`, `material.mechanical.law`/`.model` over `get_default()`'s; `grf`, likewise; `thermal`; it checks the numerical options and
   run settings too, which `Solver(case)` reads); `case_settings(; properties, material, bcs, solver, thermal, run)`,
   settings written in ElastoPlasm's terms (`Case(Layout(…), case_settings(…))`, what `Case(; …)` was); `case_folder(case)`
   (the run settings' `folder`, else the layout's file's folder, else `get_run().folder`); `case_points`, its

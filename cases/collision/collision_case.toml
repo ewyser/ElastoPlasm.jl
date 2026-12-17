@@ -14,11 +14,22 @@ ni = 2
     radius = 0.1
     shape = "ball"
 
-[case.zone."disk 1"]
-v = [7.424621202458749, 7.424621202458749]
+[material.mechanical]
+behaviour = "plastic"
+law = "hencky"
+model = "DP"
 
-[case.zone."disk 2"]
-v = [-7.424621202458749, -7.424621202458749]
+[fields.zone."disk 1"]
+v0 = [7.424621202458749, 7.424621202458749]
+
+[fields.zone."disk 2"]
+v0 = [-7.424621202458749, -7.424621202458749]
+
+[evolution.sides]
+bottom = "roller"
+left = "roller"
+right = "roller"
+top = "roller"
 
 [run]
 folder = "collision"

@@ -33,7 +33,6 @@ function Solver(case::Case; run=(;), overrides...)
     s = case.settings
     options = isempty(o) ? s.options : merge_dicts(s.options, option_labels(config_dict(o)))
     settings = merge(Dict{String,Any}(s.run), config_dict(run))
-    delete!(settings, "thermal")                             # the case's
     r = solver_run(settings)
     config = (; (k => v for (k, v) ∈ pairs(case_options(options)) if k ∉ get_physics_sections())...)
     haskey(config, :solution) || (config = merge(config, (; solution=quasistatic(r.workflow) ? "implicit" : "explicit")))

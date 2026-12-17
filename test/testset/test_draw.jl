@@ -13,6 +13,8 @@
     editor(case) = ED.Editor(case; pages=PAGES, catalog=get_catalog(), EP.case_hooks()...)
     click!(e, x, z) = (ED.move!(e, x, z); ED.press!(e, x, z); ED.release!(e))
     opts(c) = EP.config_dict(EP.case_options(c.settings.options))                          # a case's options, as values
+    own(c) = [f for f ∈ c.options if first(split(f.key, ".")) ∉ EP.get_shared_parts()]      # ElastoPlasm's own options
+    shared(name) = getfield(EP.get_shared_keys(), name)                                    # a constant's shared key
 
     @testset "the catalog: every solver option, the zone constants, the run" begin
         d = get_catalog()                                                                   # plain data, TOML-shaped:
@@ -20,13 +22,17 @@
         c = ED.Catalog(d)                                                                   # as EasyDraw reads it
         leaves(o, path=String[]) = o isa NamedTuple ? reduce(vcat, (leaves(getfield(o, k), [path; string(k)]) for k ∈ keys(o)); init=String[]) :
                                    isempty(o[2]) ? String[] : [join(path, ".")]
-        @test sort([f.key for f ∈ c.options]) == sort(setdiff(leaves(get_option()), ["dtype.T0", "dtype.bits", "solution"]))
-        @test all(f -> f.default == EP.default_at(split(f.key, ".")), c.options)          # get_default()'s values
-        @test first(ED.sections(c)) == "basis" && ED.field(c.options, "grf.param.Nₕ").kind == :integer
+        @test sort([f.key for f ∈ own(c)]) == sort(setdiff(leaves(get_option()), ["dtype.T0", "dtype.bits", "solution", "material.elastic", "material.plastic"]))
+        @test all(f -> f.default == EP.default_at(split(f.key, ".")), own(c))             # get_default()'s values
+        @test ED.field(c.options, "material.mechanical.law").default == get_default().material.elastic   # the laws: shared keys
+        @test ED.field(c.options, "material.mechanical.model").default == get_default().material.plastic
+        @test ED.field(c.options, "fields.u").values == ["on"]                              # the displacement, always
+        @test ED.field(c.options, "grf.param.Nₕ").kind == :integer
         @test ED.field(c.options, "grf.param.Iₓ").kind == :numeric && ED.field(c.options, "basis.which").kind == :menu
         w = ED.field(c.options, "plot.what"); @test w.kind == :list && w.names[findfirst(==("epII"), w.values)] == "plastic strain"
-        @test [f.key for f ∈ c.zone] == ["c0", "cr", "phi", "sigt", "T", "E", "nu", "rho0"] && all(f -> f.default == getfield(get_material(), Symbol(f.key)), c.zone)
-        @test ED.field(c.zone, "phi").show_if == [Dict("material.plastic" => ["DP", "DPC"])] && c.side == "roller"
+        @test sort([f.key for f ∈ c.zone]) == sort(collect(values(EP.get_shared_keys())))   # the description's that ElastoPlasm reads
+        @test all(f -> f.key == shared(:v) || f.default == getfield(get_material(), EP.shared_name(f.key, "")), c.zone)   # its defaults
+        @test ED.field(c.zone, shared(:phi)).show_if[1]["material.mechanical.model"] == ["DP", "DPC"] && c.side == "roller"
         @test [f.key for f ∈ c.run] == ["workflow", "te", "tg", "tep", "lstps"] && ED.field(c.run, "workflow").values == collect(EP.get_workflows())
         back = ED.read_catalog(ED.write_catalog(joinpath(mktempdir(), "c.toml"), d))                # as TOML
         @test all(k -> ED.field_dict.(getfield(back, k)) == ED.field_dict.(getfield(c, k)), (:zone, :options, :run))
@@ -62,7 +68,7 @@
                       material=(; c0=1.0e4), solver=(; basis=(; which="gimpm")), run=(; te=1.0))
         d = mktempdir(); f = save_case(joinpath(d, "x_layout.toml"), case)              # for EasyDraw alone
         s = ED.load_settings(f)
-        @test s.zones["soil"]["phi"] == 0.5 && s.defaults["c0"] == 1.0e4 && s.sides["bottom"] == "fixed"   # SI
+        @test s.zones["soil"][shared(:phi)] == 0.5 && s.defaults[shared(:c0)] == 1.0e4 && s.sides["bottom"] == "fixed"   # SI, shared keys
         back = load_case(f)                                                                # and back, as a case
         @test (back.layout.L, back.layout.nel, back.layout.ni, case_physics(back).bcs, case_physics(back).thermal, case_physics(back).material, Solver(back).run, case_physics(back).properties) ==
               (case.layout.L, case.layout.nel, case.layout.ni, case_physics(case).bcs, case_physics(case).thermal, case_physics(case).material, Solver(case).run, case_physics(case).properties)
@@ -70,7 +76,7 @@
         @test_logs ED.load_layout(save_case(joinpath(d, "x_case.toml"), case))              # a case file is a layout file
         e = ED.Editor(Case(ED.Layout(; L=[10, 5], nel=[10, 5])); pages=PAGES, catalog=get_catalog())   # drawn with EasyDraw alone, ElastoPlasm's catalog
         ED.new_zone!(e.geometry, :rectangle); click!(e, 0.0, 0.0); click!(e, 10.0, 2.0)
-        ED.set_prop!(e.values, ED.zone_id(e.geometry), "phi", "30"); ED.set_bc!(e.values, "bottom", "fixed"); ED.set_option!(e.values, "basis.which", 2)
+        ED.set_prop!(e.values, ED.zone_id(e.geometry), shared(:phi), "30"); ED.set_bc!(e.values, "bottom", "fixed"); ED.set_option!(e.values, "basis.which", 2)
         @test ED.create!(e, joinpath(d, "drawn"))                                           # EasyDraw's Create…: its case file
         c = load_case(joinpath(d, "drawn", "drawn_case.toml"))                              # a case
         @test case_physics(c).properties["zone 1"].phi ≈ 30π/180 && case_physics(c).bcs[2, 1] == :fixed && Solver(c).basis.which == "gimpm"
@@ -80,16 +86,16 @@
         @test zone_at(case, (10.0, 1.0)) == 2 && zone_at(case, (10.0, 3.0, 1.0)) == 2 && zone_at(case, (10.0, 8.0)) == 0   # (x, y, z) too
         xs, zs = 0.5:1.0:19.5, 0.5:1.0:9.5
         @test zone_index(case, xs, zs)[:, 1] == fill(2, 20) && zone_index(case, xs, zs)[:, 10] == fill(0, 20)
-        E, c0 = property(case, "E", xs, zs; default=get_material().E), property(case, "c0", xs, zs)
+        E, c0 = property(case, shared(:E), xs, zs; default=get_material().E), property(case, shared(:c0), xs, zs)
         @test E[1, 1] == 5e7 && E[1, 4] == get_material().E && all(==(1.0e4), c0)                # the case's material where not set
-        @test_throws ArgumentError property(case, "v", xs, zs)                             # not a number
+        @test_throws ArgumentError property(case, shared(:v), xs, zs)                      # not a number
         @test length(points(case).x)*4*3 == count(>(0), EP.case_zones(case))               # the x–z plane; the case counts 3D
         @test sort(unique(r.zone for r ∈ partition(case).regions)) == [0, 1, 2]
         @test occursin("Physical Surface(\"rock\")", read(write_geo(joinpath(d, "x.geo"), case), String))
         @test_throws ArgumentError partition(mkcase(; L=[1, 1, 1], nel=[1, 1, 1], zones=[Zone("b", Ball([0.5, 0.5, 0.5], 0.2))]))   # a 3D shape
     end
     @testset "option values: a case file and the window read them alike" begin
-        for f ∈ ED.Catalog(get_catalog()).options                                          # ElastoPlasm's option_value, EasyDraw's field_value
+        for f ∈ own(ED.Catalog(get_catalog()))                                             # ElastoPlasm's option_value, EasyDraw's field_value
             xs = f.kind == :list ? Any[f.default, f.values[1:1], string.(f.values), f.names, ["zzz"], "p"] :
                  Any[f.default, f.values..., string.(f.values)..., "abc", "2.5", "3", "1, 2, 3", "Inf", "NaN", 2.5, 3, true]
             for x ∈ xs
@@ -105,8 +111,8 @@
         @test e.values.sides == Dict("left" => "roller", "right" => "roller", "bottom" => "fixed", "top" => "free")
         ED.set_bc!(e.values, "top", "fixed"); ED.set_domain_field!(e.geometry, "width", "4")
         ED.new_zone!(e.geometry); foreach(p -> click!(e, p...), [(0, 0), (13, 0), (13, 3), (0, 3)]); ED.key!(e, "enter")
-        ED.set_prop!(e.values, ED.zone_id(e.geometry), "E", "50"); ED.set_prop!(e.values, ED.zone_id(e.geometry), "nu", "0.2"); ED.set_prop!(e.values, ED.zone_id(e.geometry), "phi", "30")
-        @test ED.zone_values(e.values, e.geometry.regions[1].id) == Dict("E" => 5e7, "nu" => 0.2, "phi" => 30π/180)
+        ED.set_prop!(e.values, ED.zone_id(e.geometry), shared(:E), "50"); ED.set_prop!(e.values, ED.zone_id(e.geometry), shared(:nu), "0.2"); ED.set_prop!(e.values, ED.zone_id(e.geometry), shared(:phi), "30")
+        @test ED.zone_values(e.values, e.geometry.regions[1].id) == Dict(shared(:E) => 5e7, shared(:nu) => 0.2, shared(:phi) => 30π/180)
         ED.set_page!(e, :physics); @test occursin("default 20.0", ED.panel_json(e))                                    # c₀'s default, get_material()'s, in kPa
         ED.set_option!(e.values, "basis.which", findfirst(==("gimpm"), ED.field(e.values.catalog.options, "basis.which").values))
         @test e.values.options["basis"]["which"] == "gimpm"
@@ -114,7 +120,7 @@
         ED.tick_value!(e.values, "plot.what", findfirst(==("epII"), ED.field(e.values.catalog.options, "plot.what").values), true)
         @test e.values.options["plot"]["what"] == ["p", "epII"]
         e.values.section = "plot"; ED.set_page!(e, :options); @test occursin("\"plastic strain\"", ED.panel_json(e))           # shown by its readable name
-        ED.set_option!(e.values, "material.plastic", 2); ED.set_page!(e, :physics); @test !occursin("φ [°]", ED.panel_json(e))  # von Mises: no friction angle
+        ED.set_option!(e.values, "material.mechanical.model", findfirst(==("VM"), ED.field(e.values.catalog.options, "material.mechanical.model").values)); ED.set_page!(e, :physics); @test !occursin("φ [°]", ED.panel_json(e))  # von Mises: no friction angle
         ED.pick_run!(e.values, "workflow", findfirst(==("elastoquasistatic!"), collect(EP.get_workflows())))
         ED.set_run!(e.values, "lstps", "20"); ED.set_run!(e.values, "lstps", "-1")
         @test e.values.run["workflow"] == "elastoquasistatic!" && e.values.run["lstps"] == 20
