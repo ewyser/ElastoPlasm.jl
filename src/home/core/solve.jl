@@ -118,15 +118,11 @@ function period_problem(D::Discretum{T1,T2,Dim}, S::Sequence, k, kind) where {T1
     ramp  = p.loading isa EasyDraw.Ramp ? min(p.loading.duration, something(p.duration, 0.0)) : 0.0
     if kind == :static
         time = Time{T1,T2}(T2[0.0, S.load_steps[k]], T2(0.0))
-        run  = (; te=0.0, tg=0.0, tep=0.0, workflow=p.plastic ? "elastoquasistatic! (plastic)" : "elastoquasistatic!",
-                  lstps=S.load_steps[k])
     else
         time = Time{T1,T2}(T2.([D.t, D.t + p.duration]), T2(ramp))
-        run  = (; te=p.duration, tg=ramp, tep=0.0, workflow=p.plastic ? "elastoplastic!" : "elastodynamic!",
-                  lstps=S.load_steps[k])
     end
     solution = kind == :static ? "implicit" : "explicit"
-    solver   = build_solver(merge(S.options, (; solution, run)), Dim)
+    solver   = build_solver(merge(S.options, (; solution)), Dim)
     return Problem{T1,T2,Dim,typeof(D.mpts),typeof(D.mesh),typeof(D.basis),typeof(solver)}(D.mpts, D.mesh, D.basis, time, solver)
 end
 

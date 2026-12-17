@@ -268,7 +268,13 @@
   source (de Souza Neto, Perić & Owen 2008 §8.3) added to `reference/library/` first.
 - **Dead or drifting code worth removing, one small verified step at a time:** no `#= … =#` blocks
   are left under `src/`, and `MeshSolidPhase.oobp`/`.p` (the removed u–P path), `PerfectlyElastic` and
-  `DynamicRelaxationSolver` are removed. Still open: the unread fields under "Type writing" above.
+  `DynamicRelaxationSolver` are removed. The audit after Phase 4 step 4 (2026-12-17) removed `boot/needs/distributed.jl`
+  (a multi-rank domain decomposition nothing called, exporting a `set_dispatch` that did not exist) and the compiled
+  solver's `run` field (written per period, never read). Still open: the unread fields under "Type writing" above;
+  dependencies loaded by `src` but unused there, `Test`, `Pkg` and `Revise` (`boot.jl`), and `BenchmarkTools`, a
+  dependency only `test_performance.jl` uses (it belongs in `[extras]`); removing them changes the Manifest (restore
+  its Julia version lines, `gotchas.md`). Kept on purpose: `run_periods`/`period_run`/`get_workflows()`, the run
+  settings in code (`case_settings(run=…)`, the examples' `workflow`), until a case in code writes periods directly.
 - **`_fast` kernels and the `perf` config section — removed.** `deform_fast`/`elast_fast`
   (hand-unrolled 2D/3D scalar versions, a legacy port of the original C code) were only
   selected by `perf.status`, which also forced `material.elastic="hypoelastic"` and
@@ -329,7 +335,7 @@
   dimension: 4 ms and 17 ms for those meshes, near-linear up to ~1e6 elements. Same sparsity
   pattern (the only thing `nonlocal.jl` reads); 2D and 3D slumps bit-identical. Whole setup
   (compilation excluded): 3D `[40,10,10]` 4.6 → 2.7 s, `[60,15,15]` 36.6 → 8.5 s. What remains is
-  the IC plot (`slump_problem` with `plot.status`, 2.1 s / 5.2 s) and the `.jld2` export (0.3 s /
+  the IC plot (`setup`'s initial plot with `plot.status`, then `slump_problem`; 2.1 s / 5.2 s) and the `.jld2` export (0.3 s /
   2.1 s); both linear, not yet looked at.
 - **Random field (`GRF.jl`) open points**, none blocking: (a) the per-axis extension of the
   Gaussian covariance is derived in-repo, not stated in Räss et al. (2019); Sabelfeld (1991) is

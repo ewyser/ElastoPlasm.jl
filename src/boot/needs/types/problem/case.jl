@@ -330,11 +330,6 @@ function period_run(case::Case)
     throw(ArgumentError("these periods are not run by ElastoPlasm yet: an equilibrium (static), or a dynamic elastic " *
                         "period (the gravity ramped) then a dynamic plastic one"))
 end
-# the run settings a solver holds: `case_run`'s without the folder, which is the case's (`case_folder`)
-function solver_run(run)
-    r = case_run(run)
-    return (; te=r.te, tg=r.tg, tep=r.tep, workflow=r.workflow, lstps=r.lstps)
-end
 
 """
     case_run(run) -> NamedTuple

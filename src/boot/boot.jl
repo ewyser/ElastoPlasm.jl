@@ -43,7 +43,6 @@ end
 
 # Include utility files
 include(joinpath(SRC,"boot/needs/utils.jl"))
-include(joinpath(SRC,"boot/needs/distributed.jl"))
 
 # Create self object
 self = Self(

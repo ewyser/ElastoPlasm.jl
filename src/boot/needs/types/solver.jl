@@ -7,7 +7,7 @@ export Solver
 """
     Solver{T1,T2,D,…}
 
-A period's compiled solver: the numerical options, the period's settings (`run`) and the kernels built on them, for a
+A period's compiled solver: the numerical options and the kernels built on them, for a
 discretum's types and dimension. `solve!` compiles one per period from a `Sequence` (`period_problem`); `Solver(; dim, …)`
 builds one in code, for the kernels alone.
 
@@ -20,8 +20,6 @@ builds one in code, for the kernels alone.
 - `plot::NamedTuple`: live plots, `(; status, freq, dpi, what)`.
 - `output::NamedTuple`: the HDF5 output, `(; status, every, what)`.
 - `backend::NamedTuple`: where the kernels run, `(; select, exec)`: `exec` is the UnifiedBackend `Platform` selected.
-- `run::NamedTuple`: the period, in the run settings' terms, `(; te, tg, tep, workflow, lstps)` (`solver_run`); read
-  by the logs.
 - `cairn::NamedTuple`: the kernels, `(; ignite, mapsto, update, implicit)`.
 
 `T1` and `T2` are the index and float types (`dtype.T0`), `D` the dimension; the other parameters are the fields'
@@ -38,7 +36,7 @@ types.
 
 See also: `get_default`, `get_option`, `solve!`.
 """
-struct Solver{T1,T2,D,DT,BA,SB,PT,OT,BK,RN,CN}
+struct Solver{T1,T2,D,DT,BA,SB,PT,OT,BK,CN}
     solution ::String
     dtype    ::DT
     basis    ::BA
@@ -46,9 +44,8 @@ struct Solver{T1,T2,D,DT,BA,SB,PT,OT,BK,RN,CN}
     plot     ::PT
     output   ::OT
     backend  ::BK
-    run      ::RN
     cairn    ::CN
 end
-function Solver{T1,T2,D}(solution::String,dtype::DT,basis::BA,stab::SB,plot::PT,output::OT,backend::BK,run::RN,cairn::CN) where {T1,T2,D,DT,BA,SB,PT,OT,BK,RN,CN}
-    return Solver{T1,T2,D,DT,BA,SB,PT,OT,BK,RN,CN}(solution,dtype,basis,stab,plot,output,backend,run,cairn)
+function Solver{T1,T2,D}(solution::String,dtype::DT,basis::BA,stab::SB,plot::PT,output::OT,backend::BK,cairn::CN) where {T1,T2,D,DT,BA,SB,PT,OT,BK,CN}
+    return Solver{T1,T2,D,DT,BA,SB,PT,OT,BK,CN}(solution,dtype,basis,stab,plot,output,backend,cairn)
 end

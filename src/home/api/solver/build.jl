@@ -84,8 +84,7 @@ end
 """
     build_solver(instr, dim) -> Solver
 
-The solver of a complete configuration `instr` (`get_default()`'s numerical sections, merged; with its run settings as
-`run`, else `get_run()`'s, `solver_run`): the execution backend selected (`backend.select`, through UnifiedBackend,
+The solver of a complete configuration `instr` (`get_default()`'s numerical sections, merged): the execution backend selected (`backend.select`, through UnifiedBackend,
 unless `backend.exec` is given) and the kernels built on it (`cairn`). `Solver(; dim, …)` ends with it, and `solve!`
 compiles each period's solver with it (`period_problem`), so the device is picked on the machine that solves.
 """
@@ -114,7 +113,6 @@ function build_solver(instr::NamedTuple, dim::Integer)
         instr[:plot],
         instr[:output],
         instr[:backend],
-        haskey(instr, :run) ? instr[:run] : solver_run((;)),
         instr[:cairn],
     )
 end
