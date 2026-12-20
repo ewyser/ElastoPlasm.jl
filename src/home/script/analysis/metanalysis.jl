@@ -11,13 +11,13 @@ Prepare mesh and material points for all simulation configurations.
 - `nsim`: Total number of simulations prepared
 """
 function prepare_simulations!(nel, fid, paths)
-    basis, elastics, trfrs = ["mlsmpm","bsmpm","gimpm","smpm"], ["hencky", "hypoelastic"], ["std", "tpic", "apic"]
-    sim, nsim = 1, length(basis) * length(elastics) * length(trfrs)
+    shapes, elastics, trfrs = ["mlsmpm","bsmpm","gimpm","smpm"], ["hencky", "hypoelastic"], ["std", "tpic", "apic"]
+    sim, nsim = 1, length(shapes) * length(elastics) * length(trfrs)
 
-    @info "Running metanalysis for $(length(L))d slump problem"
+    @info "Running metanalysis for $(length(nel))d slump problem"
     prog = make_progress(nsim; desc="Preparing simulation(s)")
 
-    for (h, shp) ∈ enumerate(basis)
+    for (h, shp) ∈ enumerate(shapes)
         for (i, elastic) ∈ enumerate(elastics)
             for (j, trsfr) ∈ enumerate(trfrs)
                 basis = (;
@@ -99,8 +99,8 @@ function postprocess_fields(outputs, path)
     isempty(selection) && error("No fields selected")
 
     # Load reference data
-    reference = load_run(outputs[1]).discretum
-    npts      = length(reference.mpts.x)
+    reference = load_run(outputs[1])
+    npts      = length(reference.discretum.mpts.x)
     
     # Process each selected field
     for field in selection
@@ -165,13 +165,14 @@ Generate and save plots for field statistics.
 function plot_field_statistics(stats, field_info, reference, path, field_name, nsim)
     @info "Plotting averaged $(field_info.name) with standard deviation..."
     
-    solver, mesh, mpts = reference.solver, reference.mesh, reference.mpts
+    mesh, mpts = reference.discretum.mesh, reference.discretum.mpts
+    dpi        = reference.sequence.options.plot.dpi
 
     # Common plot settings
     common = (;
         xlim = (minimum(getindex.(mesh.x, 1)), maximum(getindex.(mesh.x, 1))),
         ylim = (minimum(getindex.(mesh.x, 2)), maximum(getindex.(mesh.x, 2))),
-        size = solver.plot.dpi .* (mesh.prprt.L ./ mesh.prprt.L[1]),
+        size = dpi .* (mesh.prprt.L ./ mesh.prprt.L[1]),
     )
 
     # Marker size: px-per-physical-unit (limiting axis, aspect-ratio-aware) times mean mp spacing
@@ -213,7 +214,7 @@ function plot_field_statistics(stats, field_info, reference, path, field_name, n
     end
     
     fig = display(plot(plots...; layout=(length(plots), 1), size=(common.size[1], common.size[2] * length(plots))))
-    save_plot((; file=joinpath(path, "$((length(mesh.prprt.nel)-1))d_av_$(lowercase(field_name)).png")))
+    save_plot((; file=joinpath(path, "$(length(mesh.prprt.L))d_av_$(lowercase(field_name)).png")))
 end
 
 """
