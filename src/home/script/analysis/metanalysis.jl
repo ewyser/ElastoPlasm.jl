@@ -250,12 +250,12 @@ function run_postprocess_loop(outputs, root)
 end
 
 """
-    metanalysis(nel::Vector{Int64}; fid::String=...) -> Nothing
+    metanalysis(nel::Vector=[40, 10]; fid::String=...) -> Nothing
 
 Perform metanalysis across multiple slump simulations with varying deformation frameworks and transfer schemes.
 
 # Arguments
-- `nel::Vector{Int64}`: Number of elements in each dimension (the slump's case file sets the domain).
+- `nel::Vector`: Number of elements in each dimension, `[40, 10]` by default (the slump's case file sets the domain).
 - `fid::String`: (Optional) File or run identifier (default: script filename).
 
 # Returns
@@ -263,14 +263,15 @@ Perform metanalysis across multiple slump simulations with varying deformation f
 
 # Example
 ```julia
-metanalysis([40, 10]; fid="slump_meta")
+metanalysis()                              # 40 × 10, in dump/metanalysis/
+metanalysis([80, 20]; fid="slump_meta")
 ```
 
 # Notes
 - Tests all combinations of deformation frameworks (finite/infinitesimal) and transfer schemes (std/tpic/apic)
 - Computes and plots ensemble average of the field(s) selected interactively in `postprocess_fields`
 """
-function metanalysis(nel; fid::String=first(splitext(basename(@__FILE__))))
+function metanalysis(nel::Vector=[40, 10]; fid::String=first(splitext(basename(@__FILE__))))
     root = mkpath(joinpath(self.sys.dump, fid))
     # Prepare and execute simulations if not already done
     if isempty(readdir(root))
