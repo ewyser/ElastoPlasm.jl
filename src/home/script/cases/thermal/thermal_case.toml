@@ -1,0 +1,47 @@
+# Heat diffusing out of a 64.16 × 16.04 m block of material filling the domain, its sides held at their temperature.
+#   file = setup(example("thermal")); solve!(file)
+
+[space]
+L = [64.1584, 16.0396]
+nel = [40, 10]
+ni = 2
+
+    [[space.zone]]
+    hi = [64.1584, 16.0396]
+    lo = [0.0, 0.0]
+    name = "material"
+    shape = "block"
+
+[material.mechanical]
+law = "hencky"
+model = "DP"
+
+[fields]
+T = "on"
+
+[[evolution.period]]
+analysis = "dynamic"
+duration = 5.0
+elastic = true
+ramp = 5.0
+
+[evolution.sides]
+bottom = "fixed"
+left = "fixed"
+right = "fixed"
+top = "fixed"
+
+[basis]
+C_pf = 1.0
+domain = "stretch"
+trsfr = "std"
+which = "bsmpm"
+
+[plot]
+dpi = 300
+freq = 1.0
+status = true
+what = ["T"]
+
+[run]
+folder = "thermal"

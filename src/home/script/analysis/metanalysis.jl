@@ -3,21 +3,21 @@ using Suppressor,Statistics
 export metanalysis
 
 """
-    prepare_simulations!(L, nel, fid, paths) -> Int
+    prepare_simulations!(nel, fid, paths) -> Int
 
 Prepare mesh and material points for all simulation configurations.
 
 # Returns
 - `nsim`: Total number of simulations prepared
 """
-function prepare_simulations!(L, nel, fid, paths)
-    basis, elastics, trfrs = ["mlsmpm","bsmpm","gimpm","smpm"], ["hencky", "hypoelastic"], ["std", "tpic", "apic"]
-    sim, nsim = 1, length(basis) * length(elastics) * length(trfrs)
+function prepare_simulations!(nel, fid, paths)
+    shapes, elastics, trfrs = ["mlsmpm","bsmpm","gimpm","smpm"], ["hencky", "hypoelastic"], ["std", "tpic", "apic"]
+    sim, nsim = 1, length(shapes) * length(elastics) * length(trfrs)
 
-    @info "Running metanalysis for $(length(L))d slump problem"
+    @info "Running metanalysis for $(length(nel))d slump problem"
     prog = make_progress(nsim; desc="Preparing simulation(s)")
 
-    for (h, shp) ∈ enumerate(basis)
+    for (h, shp) ∈ enumerate(shapes)
         for (i, elastic) ∈ enumerate(elastics)
             for (j, trsfr) ∈ enumerate(trfrs)
                 basis = (;
@@ -42,7 +42,7 @@ function prepare_simulations!(L, nel, fid, paths)
                     what = ["epII"],
                 )
                 @suppress begin
-                    _ = setup(slump(L, nel; folder="$fid/sim_$sim", basis=basis, material=material, stab=stab, plot=plot))
+                    _ = setup(example("slump", nel; folder="$fid/sim_$sim", basis=basis, material=material, stab=stab, plot=plot))
                 end
                 next!(prog; desc="Preparing simulation(s) $sim/$nsim...")
                 sim += 1
@@ -72,7 +72,7 @@ function execute_simulations(meta_path, nsim)
         sim_path = joinpath(meta_path, sim)
         for file in filter(f -> endswith(f, ".jld2"), readdir(sim_path))
             @suppress begin
-                push!(outputs, execute!(joinpath(sim_path, file); workflows=[elastodynamic!, elastoplastic!]))
+                push!(outputs, solve!(joinpath(sim_path, file)))
             end
         end
         next!(prog; desc="Executing simulation(s) $k/$nsim...")
@@ -99,8 +99,8 @@ function postprocess_fields(outputs, path)
     isempty(selection) && error("No fields selected")
 
     # Load reference data
-    reference = load_simulation(outputs[1]).problem
-    npts      = length(reference.mpts.x)
+    reference = load_run(outputs[1])
+    npts      = length(reference.discretum.mpts.x)
     
     # Process each selected field
     for field in selection
@@ -131,7 +131,7 @@ function extract_field_data(outputs, get, npts, nsim)
     
     prog = make_progress(nsim; desc="Extracting $(get.name)")
     for (k, output) ∈ enumerate(outputs)
-        let mpts = load_simulation(output).problem.mpts
+        let mpts = load_run(output).discretum.mpts
             X[:, k] = getindex.(mpts.x, 1)
             Y[:, k] = getindex.(mpts.x, 2)
             D[:, k] = get.data(mpts) .* get.display[2]
@@ -165,13 +165,14 @@ Generate and save plots for field statistics.
 function plot_field_statistics(stats, field_info, reference, path, field_name, nsim)
     @info "Plotting averaged $(field_info.name) with standard deviation..."
     
-    solver, mesh, mpts = reference.solver, reference.mesh, reference.mpts
+    mesh, mpts = reference.discretum.mesh, reference.discretum.mpts
+    dpi        = reference.sequence.options.plot.dpi
 
     # Common plot settings
     common = (;
         xlim = (minimum(getindex.(mesh.x, 1)), maximum(getindex.(mesh.x, 1))),
         ylim = (minimum(getindex.(mesh.x, 2)), maximum(getindex.(mesh.x, 2))),
-        size = solver.plot.dpi .* (mesh.prprt.L ./ mesh.prprt.L[1]),
+        size = dpi .* (mesh.prprt.L ./ mesh.prprt.L[1]),
     )
 
     # Marker size: px-per-physical-unit (limiting axis, aspect-ratio-aware) times mean mp spacing
@@ -213,7 +214,7 @@ function plot_field_statistics(stats, field_info, reference, path, field_name, n
     end
     
     fig = display(plot(plots...; layout=(length(plots), 1), size=(common.size[1], common.size[2] * length(plots))))
-    save_plot((; file=joinpath(path, "$((length(mesh.prprt.nel)-1))d_av_$(lowercase(field_name)).png")))
+    save_plot((; file=joinpath(path, "$(length(mesh.prprt.L))d_av_$(lowercase(field_name)).png")))
 end
 
 """
@@ -249,13 +250,12 @@ function run_postprocess_loop(outputs, root)
 end
 
 """
-    metanalysis(L::Vector{Float64}, nel::Vector{Int64}; fid::String=...) -> Nothing
+    metanalysis(nel::Vector=[40, 10]; fid::String=...) -> Nothing
 
 Perform metanalysis across multiple slump simulations with varying deformation frameworks and transfer schemes.
 
 # Arguments
-- `L::Vector{Float64}`: Domain dimensions.
-- `nel::Vector{Int64}`: Number of elements in each dimension.
+- `nel::Vector`: Number of elements in each dimension, `[40, 10]` by default (the slump's case file sets the domain).
 - `fid::String`: (Optional) File or run identifier (default: script filename).
 
 # Returns
@@ -263,20 +263,20 @@ Perform metanalysis across multiple slump simulations with varying deformation f
 
 # Example
 ```julia
-metanalysis([64.0, 16.0], [40, 10]; fid="slump_meta")
+metanalysis()                              # 40 × 10, in dump/metanalysis/
+metanalysis([80, 20]; fid="slump_meta")
 ```
 
 # Notes
 - Tests all combinations of deformation frameworks (finite/infinitesimal) and transfer schemes (std/tpic/apic)
 - Computes and plots ensemble average of the field(s) selected interactively in `postprocess_fields`
 """
-function metanalysis(L, nel; fid::String=first(splitext(basename(@__FILE__))))
-    @assert length(L) == length(nel) "L and nel must have same length"
+function metanalysis(nel::Vector=[40, 10]; fid::String=first(splitext(basename(@__FILE__))))
     root = mkpath(joinpath(self.sys.dump, fid))
     # Prepare and execute simulations if not already done
     if isempty(readdir(root))
         # 1. Preparation
-        nsim = prepare_simulations!(L, nel, fid, root)
+        nsim = prepare_simulations!(nel, fid, root)
         # 2a. Calculation
         meta_path = joinpath(self.sys.dump, fid)
         outputs = execute_simulations(meta_path, nsim)

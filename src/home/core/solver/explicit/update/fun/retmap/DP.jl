@@ -1,8 +1,13 @@
+# The Drucker–Prager cone `τII = ξ − η·P` (√J₂, `P` the mean stress positive in tension) fitted to Mohr–Coulomb's `c`,
+# `ϕ` (and `ψ` for the flow). 2D: Popov et al. (2025, GMD 18:7035, Eq 13), `η = sin ϕ`, `ηB = sin ψ`, `ξ = c cos ϕ`,
+# the shared description's meaning (as the capped model's cone, `cap_geometry`); until Phase 4 step 5 the plane-strain
+# match of the FLAC manual (`η = 3 tan ϕ/√(9 + 12 tan²ϕ)`, `ξ = 3c/√(9 + 12 tan²ϕ)`). 3D: the inner cone (Huang et al.
+# 2015).
 @inline function materialParam(ϕ::T2,ψ::T2,c::T2,D::Int) where {T2}
-    if D == 2   # plane strain: plane-strain match to Mohr-Coulomb
-        η   = T2(3.0)*tan(ϕ)/(sqrt(T2(9.0)+T2(12.0)*tan(ϕ)*tan(ϕ)))
-        ηB  = T2(3.0)*tan(ψ)/(sqrt(T2(9.0)+T2(12.0)*tan(ψ)*tan(ψ)))
-        ξ   = T2(3.0)*c     /(sqrt(T2(9.0)+T2(12.0)*tan(ϕ)*tan(ϕ)))
+    if D == 2
+        η   = sin(ϕ)
+        ηB  = sin(ψ)
+        ξ   = c*cos(ϕ)
     else
         η   = T2(6.0)*sin(ϕ)/(sqrt(T2(3.0))*(T2(3.0)+sin(ϕ)))
         ηB  = T2(6.0)*sin(ψ)/(sqrt(T2(3.0))*(T2(3.0)+sin(ψ)))

@@ -1,71 +1,38 @@
 ## Core types
 
-What is solved (a `Case`, EasyDraw's: a layout with its settings) and how (a `Solver`) meet in the `Problem`, which a
-`Simulation` runs. EasyDraw describes a model for any solver and gives its values no meaning; ElastoPlasm reads them
-(`case_physics`, `Solver(case)`). The solver holds nothing of a case, so one solver solves several cases of its
-dimension; the case's physics reaches the problem only through `Problem(case, solver)`, and after setup the problem's
-own types carry it (`laws(mpts)`).
+What is solved is a `Case` (EasyDraw's: a layout with its settings, read as the shared description's `Continuum` and
+`Evolution`); ElastoPlasm makes it discrete (`discretize` → `Discretum`), reads its periods and numerics (`sequence` →
+`Sequence`) and runs them (`solve!`), a solver compiled per period. A `Run` bundles the two with a folder: what a
+`.jld2` holds. Phase 4 of `feat-continuum` (after PFEMlasm's API) replaced `Solver(case)`, `Problem(case, solver)`,
+`Simulation` and `execute!`. After setup the points' own types carry the physics (`laws(mpts)`).
 
 ```
-EasyDraw: what a model is, for any solver; plain data, what a file holds
-┌─ Layout: where things are ───────────────────────────────┐   ┌─ Settings: the values, by zone name ─────────────────────┐
-│ Layout(; L, nel, ni, zones)                              │   │ Settings(; zones, defaults, sides, options, run)         │
-│                                                          │   │                                                          │
-│ L      ::Vector{Float64}  size [m]                       │   │ zones    ::Dict{String,Dict{String,Any}}                 │
-│ nel    ::Vector{Int}      cells per axis                 │   │ defaults ::Dict{String,Any}                              │
-│ ni     ::Int              points per cell, axis          │   │ sides    ::Dict{String,String}                           │
-│ zones  ::Vector{Zone}     a name, a shape each           │   │ options  ::Dict{String,Any}  physics, numerics           │
-│ folder ::String           its file's folder              │   │ run      ::Dict{String,Any}  stages, workflow, folder    │
-└──────────────────────────────────────────────────────────┘   └──────────────────────────────────────────────────────────┘
-                             │                                                              │
-                             └──────────────────────────────┬───────────────────────────────┘
-                                                            ▼ Case(layout, settings)
-                               ┌─ Case: a layout with its settings ───────────────────────┐
-                               │ Case(layout, settings=Settings())  copies, checked       │
-                               │                                                          │
-                               │ layout   ::Layout                                        │
-                               │ settings ::Settings                                      │
-                               │                                                          │
-                               │ save_case, load_case; zone_at, points, partition, …      │
-                               │ draw(case; catalog), assign(case; catalog): the window   │
-                               └──────────────────────────────────────────────────────────┘
-
-ElastoPlasm: how a case is read and solved
-┌─ Reading a case: functions, no type ─────────────────────┐   ┌─ Solver: how it is solved ───────────────────────────────┐
-│ case_settings(; properties, material, bcs, solver,       │   │ Solver(case; run, overrides…)  reads case.settings       │
-│                 thermal, run) -> Settings                │   │ Solver(; dim, sections…)                                 │
-│ case_physics(case) -> (; material, properties, bcs,      │   │                                                          │
-│                          laws, grf, thermal)             │   │ solution ::String      explicit | implicit               │
-│ case_folder(case), case_points(case, mesh)               │   │ dtype    ::NamedTuple  precision: T1, T2                 │
-└──────────────────────────────────────────────────────────┘   │ basis    ::NamedTuple  which, trsfr, C_pf, domain        │
-                                                               │ stab     ::NamedTuple  locking, damping, musl, sfrac, …  │
-                                                               │ plot     ::NamedTuple                                    │
-                                                               │ output   ::NamedTuple                                    │
-                                                               │ backend  ::NamedTuple  select, exec                      │
-                                                               │ run      ::NamedTuple  te, tg, tep, workflow, lstps      │
-                                                               │ cairn    ::NamedTuple  the kernels                       │
-                                                               └──────────────────────────────────────────────────────────┘
-                             │                                                              │
-                             └──────────────────────────────┬───────────────────────────────┘
-                                                            ▼ Problem(case, solver)
-                  ┌─ Problem: what and how, built ───────────────────────────────────────────────────────┐
-                  │ Problem(case, solver)                    always both: Problem(case, Solver(case))    │
-                  │                                                                                      │
-                  │ mpts   ::Point   from case_physics (zones, constants, laws, grf) and solver.dtype    │
-                  │ mesh   ::Mesh    from the case (L, nel, bcs)                                         │
-                  │ basis  ::Basis   from mpts, mesh and solver.basis                                    │
-                  │ time   ::Time    from solver.run (te, tg, tep)                                       │
-                  │ solver ::Solver  as given                                                            │
-                  └──────────────────────────────────────────────────────────────────────────────────────┘
-                                                            ▼
-                  ┌─ Simulation: a problem ready to run ─────────────────────────────────────────────────┐
-                  │ Simulation(problem; folder)                                                          │
-                  │ setup(case, solver; folder): builds one, saves it                         │
-                  │                                                                                      │
-                  │ problem ::Problem                                                                    │
-                  │ folder  ::String   where its files go; by default the case's                         │
-                  └──────────────────────────────────────────────────────────────────────────────────────┘
-                    execute!(sim) runs solver.run.workflow; a .jld2 is a saved Simulation
+EasyDraw: what a model is, for any method; plain data, what a file holds
+  Case(layout, settings)   Layout: L, nel, ni, zones (name + shape)   Settings: zones, defaults, sides, options,
+                                                                                sequence (periods), run (folder)
+  case_continuum(case; catalog) → Continuum (Space, Material: a Model per zone, Fields: T0, v0, …)
+  case_evolution(case; catalog) → Evolution (Periods: equilibrium or duration, inertia, plastic, Ramp; Conditions)
+                                   │                                         │
+ElastoPlasm: how it is solved      ▼                                         ▼
+  discretize(case | C; nel, ni, bcs, basis, dtype, grf)          sequence(case | periods; load_steps, overrides…)
+  ┌─ Discretum{T1,T2,D,P,M,B} (mutable) ───────────┐               ┌─ Sequence ──────────────────────────────────┐
+  │ mpts  ::Point    from the zones' models, grf   │               │ periods    ::Vector{Period}  case_evolution │
+  │ mesh  ::Mesh     from L, nel, bcs              │               │ load_steps ::Vector{Int}     per period     │
+  │ basis ::Basis    from mpts, mesh, basis opts   │               │ options    ::NamedTuple      get_default()  │
+  │ t      ::Float64 time reached                  │               │                     + case's + overrides    │
+  │ period ::Int     periods done                  │               └─────────────────────────────────────────────┘
+  └────────────────────────────────────────────────┘
+                     │ solve!(D, S; folder, output, append): for each period after D.period
+                     ▼
+        period_problem(D, S, k, kind) → Problem (internal): D's parts, the period's Time (clock, ramp) and a Solver
+        compiled for D's T1, T2, D (build_solver: options + kernels `cairn`, solution per period)
+          :static   equilibrium            → elastoquasistatic!  (dynamic relaxation, load steps; D.t unchanged)
+          :dynamic  duration with inertia  → explicit!           (CFL steps, gravity ramped or full; D.t += duration)
+          :thermal  only T evolves         → thermodynamic!
+  ┌─ Run{T1,T2,D,DT}: what a .jld2 holds ──────────┐
+  │ discretum ::Discretum, sequence ::Sequence     │  setup(case; folder, overrides…) → <folder>/<name>_run.jld2,
+  │ folder    ::String                             │    <name>_case.toml beside it;  solve!(file) runs / resumes it
+  └────────────────────────────────────────────────┘
 ```
 
 Until `refactor-case-in-easydraw` ElastoPlasm had its own `Case` (the layout and settings with their typed reading as
@@ -111,41 +78,42 @@ Every type's docstring lists its fields (`# Fields`), in the house layout of `co
   `InfinitesimalStrain`) and `EL<:AbstractElasticLaw` (`HenckySolid`/`ImprovedHenckySolid`/
   `HypoelasticSolid`, the elastic-law tag `elast.jl` and `get_dt`'s `_Ktan` dispatch on) are both
   picked together from `material.elastic` by `build_solid_phase`.
-- `Solver{T1,T2,D,…}` (`src/boot/needs/types/solver.jl`) — how a case is solved: one struct, its `solution` the
-  option's text, `"explicit"` or `"implicit"` (checked in `build_solver` against `get_option()`), which the explicit
-  workflows check (`explicit_only`: an `ArgumentError` for an implicit solver). Fields: the numerical option sections, `run` (`solver_run`: te, tg, tep, workflow, lstps; no folder) and the kernels (`cairn`).
-  `Solver(case; run=(;), overrides…)` (`src/home/init/case/simulation.jl`) reads a case's settings (the option sections
-  that are not `get_physics_sections()`, the run settings), overridable per field, and keeps nothing of the case;
-  `Solver(; dim, sections…)` (`src/home/api/solver/build.jl`) is one written in code, `get_default()` with the
-  sections merged. Both refuse physics (`material`, `grf`, `bcs`: `refuse_physics`) and end with `build_solver`.
-  `solution` follows the workflow unless set; an explicit workflow on an implicit solver is refused.
-- `Problem{T1,T2,D,P,M,B,S}` (`src/boot/needs/types/problem/problem.jl`) — what is solved and how, built: `mpts`,
-  `mesh`, `basis`, `time`, `solver`, built by `Problem(case, solver)`: the mesh from the case's domain and `bcs`
-  (`setup_mesh(L, nel, bcs, solver)`), the points from its zones, constants, `laws` and `grf` (`case_points(case,
-  mesh)`, `setup_mpts(mesh, pts, laws)`), in the solver's precision, the time stages from `solver.run`, the basis from
-  `solver.basis`. A solver of another dimension is refused. It is the one constructor (the user's decision: "A Problem
-  constructor always need a Case and a Solver"); a case solved as its settings say is `Problem(case, Solver(case))`.
-  The parts' types are unbounded parameters, set by `Problem(case, solver)` from what it builds, all of the solver's
-  `T1`, `T2`, `D` (no bounds naming other parameters, as in every container); `save_simulation`/`load_simulation` swap
-  the solver of a built problem through `with_solver`. What workflows run on (`elastodynamic!(problem)`).
-- `Simulation{P}` (`src/boot/needs/types/problem/simulation.jl`) — a problem ready to run in a folder: `problem`,
-  `folder` (absolute; a name given is under `dump/`), built by `Simulation(problem; folder)`; its workflow and load
-  steps are its solver's (`problem.solver.run`). `setup(case, solver; folder=case_folder(case))` builds,
-  saves and returns one's `.jld2` (`setup(case)` with the case's own solver), and writes beside it the case
-  as solved (`save_case(file, case, solver)`: the solver's numerical options that differ from `get_default()` and its
-  run settings, so `Solver(load_case(file))` is the same solver). A `.jld2` is a saved one
-  (`save_simulation`/`load_simulation`); `execute!(sim)` / `execute!(jld2)` run it in place (`execute` on a copy).
+- `Solver{T1,T2,D,…}` (`src/boot/needs/types/solver.jl`) — a compiled solver, internal since Phase 4: `solve!` builds
+  one per period (`build_solver`) from the sequence's options for the discretum's `T1`, `T2`, `D`, its `solution`
+  `"implicit"` for an equilibrium, else `"explicit"` (the explicit loop checks it, `explicit_only`). Fields: the
+  numerical option sections and the kernels (`cairn`). `Solver(; dim, sections…)` (`src/home/api/solver/build.jl`)
+  still builds one in code (tests, benchmarks); it refuses physics (`refuse_physics`). Not saved: a `Run` stores the
+  options, the kernels and device are compiled on the machine that solves it.
+- `Problem{T1,T2,D,P,M,B,S}` (`src/boot/needs/types/problem/problem.jl`) — internal: one period's bundle, `mpts`,
+  `mesh`, `basis` (the discretum's), `time` (`Time{T1,T2}`: the period's clock `t = [t₀, t₀ + duration]` and gravity
+  `ramp`) and `solver`, built by `period_problem(D, S, k, kind)`; what the period functions run on. Until Phase 4 step
+  4d it was the user's run object, `Problem(case, solver)`, run by a `Simulation`.
+- `Discretum{T1,T2,D,P,M,B}` (`src/boot/needs/types/problem/discretum.jl`) — a continuum made discrete: `mpts`, `mesh`,
+  `basis`, the time reached `t` and the periods done `period` (both 0 when built; mutable, advanced by `solve!`).
+  Built by `discretize(C; nel, ni, bcs, basis, dtype, grf)` from EasyDraw's `Continuum`, no solver involved
+  (`setup_mesh(L, nel, bcs, T1, T2)`, `setup_basis(mesh, mpts, basis)`); `discretize(case; overrides…)` reads a case's
+  grid and numerics.
+- `Sequence` (`src/boot/needs/types/problem/sequence.jl`) — how the periods are solved: `periods` (EasyDraw's
+  `Period`s), `load_steps` (one per period, read for equilibria) and `options` (the numerical sections, `solver_instr`).
+  Built by `sequence(case; overrides…)` or `sequence(periods; load_steps, overrides…)`; refuses what ElastoPlasm cannot
+  run (`period_kind`, `checked`).
+- `Run{T1,T2,D,DT}` (`src/boot/needs/types/problem/run.jl`) — a discretum and its sequence in a folder (absolute; a name
+  given is under `dump/`): what a `.jld2` holds (`save_run`/`load_run`, `src/home/api/io/run.jl`). `setup(case;
+  folder=case_folder(case), overrides…)` builds, logs and saves one, writing beside it the case as solved
+  (`save_case(file, case, S)`: its numerical options that differ from `get_default()` and its periods, so
+  `sequence(load_case(file))` is the same sequence); `solve!(file)` runs it period by period, saving after each.
 - `Case` (EasyDraw's, `lib/EasyDraw/src/case.jl`, imported and re-exported) — what is solved: a `Layout`, the
   geometry (`case.layout`: domain, grid, zones, each a name and a shape `Polygon`/`Block`/`Ball`/`Region`), and its
   `Settings`, the values (`case.settings`: zones' values by name, defaults, sides, options, run), its own copies,
   checked against each other (`check_settings`); EasyDraw gives the values no meaning. Its file is
   `save_case`/`load_case` (EasyDraw's; geometry and settings may also be separate files, `load_case(geometry,
   settings)`; a file with top-level tables a case file does not have, such as ElastoPlasm's older `bcs`/`material`/
-  `solver`, is refused). **ElastoPlasm reads it** (`src/boot/needs/types/problem/case.jl`): `case_physics(case)`, the
-  typed reading of its physics, checked (`material`: `get_material()` with the defaults; `properties`: each zone's
-  constants by name, against `get_zone_properties()`; `bcs`: the sides, `side_axes`; `laws`: `(; elastic, plastic)`, the
-  options' `material` section over `get_default()`'s; `grf`, likewise; `thermal`; it checks the numerical options and
-  run settings too, which `Solver(case)` reads); `case_settings(; properties, material, bcs, solver, thermal, run)`,
+  `solver`, is refused). **ElastoPlasm reads it** (`src/boot/needs/types/problem/case.jl`): its continuum (EasyDraw's
+  `case_continuum`, the zones' constants and the laws, read by `continuum_constants`, `init/case/discretize.jl`: what
+  the points and `estimate_dt` use) and `case_physics(case)`, the rest, checked: `bcs` (the sides, `side_axes`), `grf`
+  (over `get_default()`'s), `thermal`; it checks every value of the settings (the zones' and defaults' keys against
+  `get_zone_properties()`/`get_material()`, `check_zones`/`check_defaults`, which the continuum's reading does not; the
+  options; the run settings); `case_settings(; properties, material, bcs, solver, thermal, periods, run)`,
   settings written in ElastoPlasm's terms (`Case(Layout(…), case_settings(…))`, what `Case(; …)` was); `case_folder(case)`
   (the run settings' `folder`, else the layout's file's folder, else `get_run().folder`); `case_points`, its
   `PointData`, the explicit per-point contract `setup_mpts` reads; `save_case(file, case, solver)`, a method of
@@ -236,18 +204,19 @@ commit to be the *only* behavior change from this refactor; not a regression.
   the dynamic relaxation's end-of-load-step `update`; no kernel or `basis.which` branch of its own). Which
   update is the `GimpBasis`'s `domain` field (`StretchDomain`/`UndeformedDomain`, from `basis.domain` by
   `get_domain`, `types/basis/gimpm.jl`), dispatched on in `particle_domain`; another update is one
-  `AbstractDomain` type and one method. Both `elastodynamic!`/`elastoplastic!` *and*
-  `elastoquasistatic!` call the same `ignite(mpts,mesh,basis,solver::Solver)`
-  wrapper, taking any solution (unlike `elastodynamic!`/`elastoplastic!`, which refuse an implicit
-  solver, `explicit_only` — see `solution` in `operations.md`).
-- **Running on a device (explicit path).** `elastodynamic!`/`elastoplastic!` move the points, mesh and basis to the
+  `AbstractDomain` type and one method. Both `explicit!` (a dynamic period) *and*
+  `elastoquasistatic!` (an equilibrium) call the same `ignite(mpts,mesh,basis,solver::Solver)`
+  wrapper, taking any solution (unlike `explicit!`, which refuses an implicit solver, `explicit_only` — see
+  `solution` in `operations.md`).
+- **Running on a device (explicit path).** `explicit!` moves the points, mesh and basis to the
   solver's device once (`to_device`, `src/home/core/device.jl`: the same objects on the host, no copy; otherwise
   `adapt(exec_backend(solver), ·)`), step there, and copy the arrays back into the host problem (`to_host!`) at each
-  checkpoint that plots or records and at the end: the host problem stays what a `Simulation` holds, saves and plots.
+  checkpoint that plots or records and at the end: the host discretum stays what a `Run` holds, saves and plots.
   A step touches the device arrays only through kernels and whole-array operations (`mapreduce`, `map!`, `fill!`,
   `copyto!`): `get_dt`'s wave speed and `mapsto`'s `vmax` are reductions. `elastoquasistatic!` and `thermodynamic!` refuse a device (`host_only`).
 - `src/home/core/solver/explicit/` — the primary, actively-used path
-  (`elastodynamic!`, `elastoplastic!`). Kernel dispatch table lives on
+  (`explicit!`, one loop for elastic and plastic dynamic periods, which replaced `elastodynamic!`/`elastoplastic!`).
+  Kernel dispatch table lives on
   `solver.cairn` (a `NamedTuple`, dot-accessed: `solver.cairn.ignite.tplgy!`,
   `solver.cairn.mapsto.map.p2n!`, `solver.cairn.update.deform!`, ...), built by
   `init_ignite`/`init_mapsto`/`init_update`/`init_implicit` in `api/solver/build.jl`, on the solver's backend
@@ -267,9 +236,9 @@ commit to be the *only* behavior change from this refactor; not a regression.
   `2+αΔT` denominator; Eq 32's `2+ΔT` is a typo). The fictitious mass is the diagonal
   Hencky P-wave estimate of Eqs 35/38/50 (`fictitious_mass`, `ζ_M=2`, no `N` weight),
   assembled once per step where `ΔF=I`. Converges on `‖R‖/‖fᵉˣᵗ‖ < tol` (1e-9) over free
-  DOFs; the workflow returns the iteration count per load step. `mpts.s.u` accumulates the total displacement over the workflow (the explicit path stores the per-step increment `dt·v` there instead). Finite strain only
-  (`hypoelastic` throws). Pass options through `execute!` as a closure:
-  `workflows=[(a...)->elastoquasistatic!(a...; lstps=40)]`.
+  DOFs; the period returns the iteration count per load step. `mpts.s.u` accumulates the total displacement over the period (the explicit path stores the per-step increment `dt·v` there instead). Finite strain only
+  (`hypoelastic` throws). The load steps are the period's (`sequence.load_steps`);
+  the gravity `G` and `plastic` are keywords of the internal `elastoquasistatic!(mpts, mesh, basis, time, solver; …)`.
 
   **Eq 35 takes one element size `h`**, so on elongated cells (`h = minimum(h)`) the
   long direction is over-massed and the Rayleigh-quotient damping stalls near
@@ -282,7 +251,8 @@ commit to be the *only* behavior change from this refactor; not a regression.
   converged `ϵpII` (with `ϵpII[2] ← ϵpII[1]`, as the explicit path seeds it) first;
   `G` sets the final gravity. On the §4.3 von Mises collapse (2² MPs/cell, 10 load steps) the
   run-out is 5.74 m against the paper's ~5.6–5.8 m (Fig 17a), **reading the paper's `ρ_y` as a
-  Lode radius** (`√(2J₂) = ρ_y`, i.e. this repo's `κ = c₀ = ρ_y`), not the `√J₂ = ρ_y` Eq 49
+  Lode radius** (`√(2J₂) = ρ_y`; since Phase 4 step 5 `c0` is a √J₂ strength, `κ = √2·c₀`, so the block's
+  file writes `c0 = ρ_y/√2 = 14.14 kPa`, the same radius bit for bit), not the `√J₂ = ρ_y` Eq 49
   prints: with `√J₂` the block barely slumps (2.2 m), since a smooth-base heap can stand up to
   `H = 4c_u/γ`, which is then exactly the 8 m block height. Convergence is far slower than
   the paper's (1.2M iterations; one load step hits the 1e6 cap), and the cause is identified as

@@ -2,6 +2,10 @@
 
 **Status: open.**
 
+To reproduce since Phase 4 (`feat-continuum`; the calls below are the API of the time): `solve!(setup(slump(;
+material=(; elastic="improved_hencky", plastic="DP"))))`, in its second period (dynamic, plastic). `elastodynamic!` and
+`elastoplastic!` below are the elastic and plastic dynamic periods, now one loop, `explicit!`.
+
 `slump_problem` (2D, `[40,10]`, `cli()` defaults, `material.plastic="DP"`) run through
 `elastoplasm!(...; workflows=[elastodynamic!, elastoplastic!])` fails under
 `"improved_hencky"`. The `"hencky"` and `"hypoelastic"` runs of the same setup finish cleanly.

@@ -9,9 +9,9 @@
     noplot = (; plot=(; get_default().plot..., status=false))
     L      = [64.1584, 64.1584/4]
     function flat(jld2)
-        pb = load_simulation(jld2).problem; basis, solver = pb.basis, pb.solver
+        run = load_run(jld2); pb, S = run.discretum, run.sequence; basis, o = pb.basis, S.options
         m, c = pb.mpts, pb.mpts.s.cmp
-        case = load_case(replace(jld2, "_simulation.jld2" => "_case.toml"))   # its boundaries and laws, once the solver's
+        case = load_case(replace(jld2, "_run.jld2" => "_case.toml"))          # its boundaries and laws
         return Dict{String,Any}(
             "x" => reduce(hcat, m.x), "Omega" => m.Ω₀, "n0" => m.n₀, "rho0" => m.s.ρ₀, "rho" => m.s.ρ, "m" => m.s.m,
             "Gc" => getfield.(c, :Gc), "Kc" => getfield.(c, :Kc), "Hp" => getfield.(c, :Hp), "c0" => getfield.(c, :c₀),
@@ -19,20 +19,20 @@
             "v" => reduce(hcat, m.s.v), "T" => isnothing(m.t) ? Float64[] : m.t.T,
             "c" => isnothing(m.t) ? Float64[] : m.t.c, "k" => isnothing(m.t) ? Float64[] : m.t.k,
             "bcs" => Float64.(pb.mesh.s.bcs.status), "N" => basis.N,
-            "time" => [pb.time.t; pb.time.te; pb.time.tg; pb.time.tep],
-            "solver" => string((solver.solution, solver.basis, solver.stab, (; dirichlet=case_physics(case).bcs), case_physics(case).laws, solver.dtype)))
+            "periods" => string([(p.duration, p.inertia, p.plastic, p.loading) for p ∈ S.periods], S.load_steps),
+            "options" => string((o.basis, o.stab, (; dirichlet=case_physics(case).bcs), (; plastic=EP.laws(m).plastic, elastic=EP.laws(m).elastic), o.dtype)))
     end
     # (problem, is the point order meaningful): the collision's disks may come in any order
     cases = [
-        ("slump 2D",   () -> setup(slump(L, [40, 10]; cli()..., noplot...))),
-        ("slump 3D",   () -> setup(slump([L; L[2]], [40, 10, 10]; cli()..., noplot...))),
-        ("slump GRF",  () -> (Random.seed!(1234); setup(slump(L, [40, 10]; cli()..., noplot..., grf=(; get_default().grf..., status=true))))),
-        ("slump fine", () -> setup(slump(L, [80, 20]; cli()..., noplot...))),
-        ("collapse",   () -> setup(collapse([40, 20]; noplot...))),
-        ("block",      () -> setup(block(; noplot...))),
+        ("slump 2D",   () -> setup(example("slump"; cli()..., noplot...))),
+        ("slump 3D",   () -> setup(example("slump", [40, 10, 10]; width=L[2], cli()..., noplot...))),
+        ("slump GRF",  () -> (Random.seed!(1234); setup(example("slump"; cli()..., noplot..., grf=(; get_default().grf..., status=true))))),
+        ("slump fine", () -> setup(example("slump", [80, 20]; cli()..., noplot...))),
+        ("collapse",   () -> setup(example("collapse", [40, 20]; noplot...))),
+        ("block",      () -> setup(example("block"; noplot...))),
         ("column",     () -> setup(column([1, 20], 0.0, 1.0e4, 80.0, 50.0; noplot...))),
-        ("thermal",    () -> setup(thermal(L, [40, 10]; noplot...))),
-        ("collision",  () -> setup(collision([1.0, 1.0], [20, 20]; noplot...))),
+        ("thermal",    () -> setup(example("thermal"; noplot...))),
+        ("collision",  () -> setup(example("collision"; noplot...))),
     ]
     # FNV-1a over the bits of the values (strings: their bytes)
     fnv(words) = foldl((h, w) -> (h ⊻ w) * 0x00000100000001b3, words; init=0xcbf29ce484222325)

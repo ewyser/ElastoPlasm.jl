@@ -268,7 +268,19 @@
   source (de Souza Neto, Perić & Owen 2008 §8.3) added to `reference/library/` first.
 - **Dead or drifting code worth removing, one small verified step at a time:** no `#= … =#` blocks
   are left under `src/`, and `MeshSolidPhase.oobp`/`.p` (the removed u–P path), `PerfectlyElastic` and
-  `DynamicRelaxationSolver` are removed. Still open: the unread fields under "Type writing" above.
+  `DynamicRelaxationSolver` are removed. The audit after Phase 4 step 4 (2026-12-17) removed `boot/needs/distributed.jl`
+  (a multi-rank domain decomposition nothing called, exporting a `set_dispatch` that did not exist) and the compiled
+  solver's `run` field (written per period, never read), then dropped the dependencies `Test`, `Pkg`, `Revise` (loaded by
+  `boot.jl`, unused) and `BenchmarkTools` (`Test` and `BenchmarkTools` now test-only, `[extras]`). Still open: the
+  unread fields under "Type writing" above.
+- **Duplicates left by Phase 4 (audit of 2026-12-17) — removed.** The zones' constants and laws had two readers,
+  `continuum_points` and `case_physics`'s `material`/`properties`/`laws` (used by `estimate_dt` and tests): now one,
+  `continuum_constants` (the continuum), `case_physics` keeping `bcs`, `grf`, `thermal` and the key checks the
+  continuum's reading does not make (`check_zones`, `check_defaults`). The run settings in code (`te`, `tg`, `tep`,
+  `workflow`, `lstps`: `run_periods`/`period_run`, `get_workflows()`, `quasistatic`) gave way to periods in code,
+  `static_period`/`dynamic_period` (`case_settings(; periods)`, the examples' `periods` keyword). Setups bit-identical.
+  - EasyDraw's description has eleven functions nothing here calls (`bishop`, `freezing_curve`, `value_at`, …): the
+    physics PFEMlasm's solver evaluates, kept for it.
 - **`_fast` kernels and the `perf` config section — removed.** `deform_fast`/`elast_fast`
   (hand-unrolled 2D/3D scalar versions, a legacy port of the original C code) were only
   selected by `perf.status`, which also forced `material.elastic="hypoelastic"` and
@@ -320,7 +332,7 @@
     `case_points` would take a per-property `grf.fields` config and call `property_field` for each
     listed property. Open questions: truncation at a floor vs lognormal mapping for positive-only
     properties (needs a reference in `reference/library/`, e.g. Fenton & Griffiths 2008); whether zone values
-    override or centre the random value (today a zone setting `c0` overrides it); independent vs
+    override or centre the random value (centre since Phase 4 step 3: the continuum does not say which zone set it); independent vs
     cross-correlated fields (shared harmonics).
 - **Setup cost — `e2e` fixed (then removed with non-local regularization); IC plot and export are what's left.** `e2e` (`init/basis/e2e.jl`)
   filled a `SparseMatrixCSC` entry by entry; in 1D/3D each row insert shifted all later storage, so
@@ -329,7 +341,7 @@
   dimension: 4 ms and 17 ms for those meshes, near-linear up to ~1e6 elements. Same sparsity
   pattern (the only thing `nonlocal.jl` reads); 2D and 3D slumps bit-identical. Whole setup
   (compilation excluded): 3D `[40,10,10]` 4.6 → 2.7 s, `[60,15,15]` 36.6 → 8.5 s. What remains is
-  the IC plot (`slump_problem` with `plot.status`, 2.1 s / 5.2 s) and the `.jld2` export (0.3 s /
+  the IC plot (`setup`'s initial plot with `plot.status`, then `slump_problem`; 2.1 s / 5.2 s) and the `.jld2` export (0.3 s /
   2.1 s); both linear, not yet looked at.
 - **Random field (`GRF.jl`) open points**, none blocking: (a) the per-axis extension of the
   Gaussian covariance is derived in-repo, not stated in Räss et al. (2019); Sabelfeld (1991) is
@@ -343,6 +355,9 @@
   and a later zone deleted or moved leaves a gap; a "cut again"/"merge back" action would cover both. Trackpad pinch
   and the middle button were checked only through the Julia logic (`wheel!`, `press!(…; pan)`), not on hardware.
 - **EasyDraw (`lib/EasyDraw`), possible follow-ups:** its own repository is done (EasyDraw.jl, a submodule here),
+  `feat-continuum` adds the description (not yet on EasyDraw's `main`); with six tabs (Boundaries and Workflow shown)
+  the last tab's label ("Create") is cut at the panel's edge (seen in the offscreen shots, likely in PFEMlasm too);
+  zone values may be number lists since `fields.v0` (the window parses them as typed, no validator);
   with a documentation site (`docs/`, published from `main` once GitHub Pages serves its `gh-pages` branch);
   a `Field`'s `show_if` hides zone properties and run settings but not option rows (the README said every field; the
   docs now say what the code does): decide whether options should follow it;
@@ -392,12 +407,12 @@
   Verified: von Mises return radial and matching a 3D return, K₀ yield onset between 60 and
   61 kPa (`κ = √2·20 kPa`, `ν = 0.3`), DP on the yield line with pressure unchanged (`ψ = 0`) and
   apex return under tension. `σzz` follows the elastic law of the full 3D strain.
-  - **DP's 2D parameter fit is not yet grounded in `reference/library/`.** 2D keeps the plane-strain match
-    to Mohr–Coulomb (`q_ϕ = 3 tan ϕ/√(9+12 tan²ϕ)`, `k_ϕ = 3c/√(9+12 tan²ϕ)`, FLAC theory
-    manual), chosen because it is meant for full invariants under plane strain; Huang et al.
-    (2015) only give the inner-cone fit used in 3D. Add the FLAC manual (or an equivalent
-    source) to `reference/library/` and check the fit's assumptions (it is derived for associated flow; the
-    code runs `ψ = 0`).
+  - **DP's 2D parameter fit — Popov et al. (2025) Eq 13 since Phase 4 step 5** (`materialParam`, `retmap/DP.jl`):
+    `η = sin ϕ`, `ηB = sin ψ`, `ξ = c cos ϕ` on √J₂, in `reference/library/` and the shared description's meaning (as the
+    capped model's cone). It replaced the FLAC plane-strain match (`3 tan ϕ/√(9+12 tan²ϕ)`, `3c/√(9+12 tan²ϕ)`), never
+    grounded in a library source; 3D keeps Huang et al.'s inner cone. Effect at φ ≈ 20°: η and ξ ~2% larger; the slump
+    (40 × 10, 15 s) is indistinguishable, its peak plastic strain 1% lower; the collapse's front 0.214 → 0.207 m, its
+    top-1% plastic strain 8.08 → 7.56 (figure `dump/dp_popov/dp_popov.png`).
 - **Nodal solid fraction, fixing small-cut nodes in DR — done, DR only.** `src/home/core/common/sfrac.jl`,
   after Xie, Navas & López-Querol (2026, *Eng. Comput.* 42:146, `reference/library/articles/mpm/semi_implicit/
   xie-etal-2026-semi-implicit-double-point.pdf`): nodal volume `V_I = Σ S_I,gp V_gp` over a completely filled grid (Eq 37,
@@ -485,3 +500,32 @@
   NaN input, whose 3×3 symmetric `eigen` is ~4000× slower than a valid one. Its `elast` number is
   therefore meaningless since the 3D storage; benchmark each kernel on a valid, reset state (as
   the scratch `elastbench.jl` did: 56 → 74 µs), then regenerate the baseline deliberately.
+- **A shared description and PFEMlasm's API — in progress** (branch `feat-continuum`, the user's plan of 2026-12-16;
+  each phase committed there, merged into `dev` only once all are validated). Done: (1) EasyDraw synced with PFEMDraw
+  (the file by part, groups and the Boundaries page, the sequence and the Workflow page); (2) every example a case file
+  (`operations.md`); (3) the description in EasyDraw (`lib/EasyDraw/src/description/`, copied from PFEMlasm's
+  `src/continuum/` and `src/case/read.jl`): `Continuum` (`Space`, `Material`, `Fields`) and `Evolution` (`Period`s
+  under `Conditions`), read by `case_continuum`/`case_evolution` with a catalog, `description_catalog()` (the shared
+  keys `material.*`, `fields.*`, `evolution.*`) merged with a host's (`merge_catalogs`). The material is data: a
+  `Model` is a name and parameters, the law a name; each method maps them. Differences from PFEMlasm: 3D spaces (front
+  and back sides), the cohesion softening `Hp`, `cr` among the shared keys, a side not set is `free` (ElastoPlasm's
+  files leave roller sides out today, so they must write them once they use the shared keys). ElastoPlasm does not
+  read it yet. Phase 4 is planned in seven steps (`~/.claude/plans/lexical-kindling-riddle-of-fb1b91e2-…md`);
+  step 1 is done: an initial velocity by zone in the description (`fields.v0`, `Fields.v0`), which the collision
+  example needs. Step 2 is done: ElastoPlasm reads and writes a case's physics in the shared keys (`get_shared_keys()`,
+  `shared_options`; `get_catalog()` built from `description_catalog()`), the examples' files rewritten in them, every
+  setup bit-identical; `case_physics`, `Problem` and the run settings are unchanged until steps 3–4. Step 3 is done: `discretize(C; …) → Discretum` (the continuum made discrete, no solver), through which
+  `Problem(case, solver)` is built, every setup bit-identical; the random field now centres on each zone's `c0`. Step 4 is split: 4a (done) a case's run settings are its periods (`run_periods`/`period_run`, the window's
+  Workflow page), the run unchanged; 4b (done) `solve!(discretize(case), sequence(case))` runs the periods, every example bit-identical to
+  `execute!` at `-t 1` (an equilibrium takes no time: `D.t` stays); 4c–4d (done) the saved run (`Run`,
+  `setup(case)`, `solve!(file)`) replaced `Problem(case, solver)`, `Simulation`, `execute!` and the workflow functions,
+  every example's end state bit-identical to 4b at `-t 1`. Step 5 (done), the shared meanings decided on 2026-11-14:
+  `rho_s` and `n0` in the files since step 2; von Mises `c0` a √J₂ strength (`vm_radius`, κ = √2·c0; the block's file
+  `c0 = 20/√2 kPa`, its run bit-identical); 2D Drucker–Prager by Popov et al. Eq 13 (results change, see "2D plane-strain
+  invariants" below). Step 6 (done): the slump as an equilibrium then a dynamic period (`slump_static`, route 1,
+  `operations.md`). Left: step 7, the docs, then the merge. Lost or
+  not expressible since 4d, to restore: the paper's `G = 10` for the §4.3 block (ElastoPlasm does not read
+  `evolution.G`, fixed at 9.81); a heat-only period in a case file (the catalog has no `evolves` key, so the `thermal`
+  example runs mechanics with its temperature; `sequence(periods)` in code takes one); a solver's `solution` set in a
+  case is ignored (each period sets it). Not in the description yet: displacements and loads
+  along y in 3D.

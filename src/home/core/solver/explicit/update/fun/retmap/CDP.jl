@@ -9,7 +9,7 @@
     cap_geometry(ϕ, ψ, c, pT) -> NamedTuple
 
 The constants of the composite surface and potential for friction angle `ϕ`, dilation angle `ψ` [rad], Mohr–Coulomb
-cohesion `c` and tensile strength `pT` [Pa] (≤ 0):
+cohesion `c` and tensile strength `pT` [Pa], ≤ 0:
 - `k = sin ϕ`, `kq = sin ψ`, the cone's cohesion `cd = c cos ϕ` (Eq 13): `τII = k p + cd`, which in plane strain is
   Mohr–Coulomb's own limit for zero dilation;
 - `a = √(1+k²)`, `b = √(1+kq²)` (Eq 14), which scale the cap's yield function and potential so that they continue the

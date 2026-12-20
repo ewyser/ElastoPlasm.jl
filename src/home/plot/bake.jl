@@ -2,8 +2,8 @@
     bake(mpts, mesh, t, solver; title="t = … [s]")
 
 Plot and display the fields of `solver.plot.what` when `solver.plot.status`; each panel is titled
-"<field>, at <title>", by default the time `t` (a workflow without physical time, such as the
-load steps of `elastoquasistatic!`, passes its own `title`).
+"<field>, at <title>", by default the time `t` (a period without physical time, an equilibrium's load
+steps, passes its own `title`).
 """
 @views function bake(mpts::Point{T1,T2},mesh::Mesh{T1,T2},t::T2,solver::S; title=L" t = "*string(round(t,digits=1))*" [s]") where {T1,T2,S<:Solver{T1,T2}}
     if solver.plot.status

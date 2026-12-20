@@ -10,8 +10,8 @@ convergence test of `test/testset/test_column.jl` against the geostatic stress. 
 options. Not the granular `collapse`.
 
 ```julia
-jld2 = setup(column([1, 20], 0.0, 1.0e4, 80.0, 50.0))
-execute!(jld2; workflows=[elastodynamic!])
+file = setup(column([1, 20], 0.0, 1.0e4, 80.0, 50.0))         # one elastic dynamic period
+solve!(file)
 ```
 """
 function column(nel, ν, E, ρ0, l0; folder::String="column", kwargs...)
@@ -22,5 +22,5 @@ function column(nel, ν, E, ρ0, l0; folder::String="column", kwargs...)
     K, G = get_elastic_moduli(Float64(E), Float64(ν))
     tg = ceil((1.0/sqrt((K + 4.0/3.0*G)/Float64(ρ0)))*(2.0*l0)*40.0)
     layout = Layout(; L, nel, ni=2, zones=[Zone("column", Block(zeros(D), [L[1:end-1]; l0]))])
-    return Case(layout, case_settings(; material=(; E, nu=ν, rho0=ρ0), solver=(; kwargs...), run=(; folder, te=tg, tg=tg, tep=0.0)))
+    return Case(layout, case_settings(; material=(; E, nu=ν, rho0=ρ0), solver=(; kwargs...), periods=[dynamic_period(tg; ramp=tg)], run=(; folder)))
 end

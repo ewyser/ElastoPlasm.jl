@@ -17,13 +17,13 @@ end
 # ==============================================================================
 
 """
-    load_simulation_setup(sim_file::String) -> NamedTuple
+    load_run_setup(file::String) -> NamedTuple
 
-Load mesh, material points, and configuration from JLD2 simulation file.
+Load the mesh, material points and folder of a saved run.
 """
-function load_simulation_setup(sim_file::String)
-    sim = load_simulation(sim_file); p = sim.problem
-    return (; p.mesh, p.mpts, p.time, p.solver, sim.folder)
+function load_run_setup(file::String)
+    run = load_run(file); D = run.discretum
+    return (; D.mesh, D.mpts, run.folder)
 end
 
 """
@@ -33,15 +33,15 @@ Compute error between numeric and analytic solution for the elastic column test.
 """
 function compute_column_error(jld2, l0, solver)
     # Load setup to get initial material point positions
-    initial = load_simulation_setup(jld2)
+    initial = load_run_setup(jld2)
     idx   = length(initial.mesh.prprt.nel)-1
     z0    = getindex.(initial.mpts.x, idx)
 
     # Run simulation
-    execute!(jld2; workflows=[solver])
+    solve!(jld2)                                   # its period, an equilibrium
 
     # Reload to get final state
-    let problem = load_simulation(jld2).problem
+    let problem = load_run(jld2).discretum
         mesh = problem.mesh
         mpts = problem.mpts
         ρ0   = (1 - mpts.n₀[1]) * mpts.s.ρ₀[1]   # effective density: mass is (1-n₀)ρ₀Ω₀
@@ -76,9 +76,11 @@ function run_column_convergence_tests(solver, fwrk)
             material = (; plastic = get_default().material.plastic, elastic = fwrk.elastic)
             basis    = merge(get_default().basis, (; which = "gimpm", trsfr = fwrk.trsfr, C_pf = fwrk.C_pf))
             stab     = merge(get_default().stab, (; locking = fwrk.locking, damping = fwrk.damping, musl = fwrk.musl))
-            sim = setup(column(nel, 0.0, 1.0e4, 80.0, l0; folder = "test/column", material=material, basis=basis, stab=stab))
+            c   = column(nel, 0.0, 1.0e4, 80.0, l0; folder = "test/column", material=material, basis=basis, stab=stab)
+            copy!(c.settings.sequence, [static_period(; load_steps=10)])                    # one equilibrium
+            sim = setup(c)
 
-            initial = load_simulation_setup(sim)
+            initial = load_run_setup(sim)
             err = compute_column_error(sim, l0, solver)
             errors[k+1] = err
             hs[k+1] = initial.mesh.prprt.h[end]
@@ -120,7 +122,7 @@ fwrks = [
     ),
 ]
 
-solver = elastoquasistatic!
+solver = "elastoquasistatic!"                       # the column's period, an equilibrium (a label in the figure)
 
 for fwrk in fwrks
     @info "Running convergence tests for workflow: $solver"

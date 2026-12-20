@@ -1,25 +1,22 @@
 ## Persistence (JLD2)
 
-A simulation's `.jld2` is a saved `Simulation`, one `"simulation"` key: the `Problem` (`mpts`,
-`mesh`, `basis`, `time`, `solver`, whose run settings hold the workflow and load steps) and the folder. It is written
-to `<folder>/<name>_simulation.jld2` by `save_simulation(sim)` (or to a given file,
-`save_simulation(sim, file)`, the one writer of the key) and read by `load_simulation(file)`
-(`src/home/api/io/simulation.jl`), whose folder is then the file's (a run folder can be moved or
-copied); `setup` saves it, and `execute!(jld2)` loads it and writes it back after each
-workflow. `mpts.s.cmp` (constitutive constants) and APIC's `Bᵢⱼ`/`Dᵢⱼ` (on
-`basis.transfer`) persist inside it. **Format change:** before the `Simulation` type the file held
-`"problem"`, `"paths"` and `"misc"` (`save_problem`/`load_problem`), and before
-`refactor-init-problem-spec` five keys (`ic/problem`, `ic/basis`, `cfg/solver`, `cfg/paths`,
-`cfg/misc`); such files don't load (`load_simulation` says to set them up again from the case TOML). (`cfg["instr"]`, seen in old
-scripts, was never the key.) `test_column.jl` once lagged a layout change for a long stretch, see
-`.claude/bug/fixed/test-collapse-renamed-and-fixed.md`.
+A run's `.jld2` is a saved `Run`, one `"run"` key: the `Discretum` (`mpts`, `mesh`, `basis`, the time reached, the
+periods done), the `Sequence` (the periods, their load steps, the numerical options) and the folder. It is written to
+`<folder>/<name>_run.jld2` by `save_run(run)` (or to a given file, `save_run(run, file)`, the one writer of the key)
+and read by `load_run(file)` (`src/home/api/io/run.jl`), whose folder is then the file's (a run folder can be moved or
+copied); `setup` saves it, and `solve!(file)` loads it, runs the periods not done one at a time and writes it back after
+each (a rerun resumes). `mpts.s.cmp` (constitutive constants) and APIC's `Bᵢⱼ`/`Dᵢⱼ` (on `basis.transfer`) persist
+inside it. **No solver is stored**: a sequence holds options only, and `solve!` compiles the kernels and picks the
+device on the machine that solves it (a file written on a GPU machine opens on a laptop, which runs it on its host
+unless it has a GPU).
 
-**The solver is stored as its configuration** (`feat-gpu-explicit`): `save_simulation` writes `stored_solver(solver)`,
-the same solver type with `backend = (; select)` (no `exec`, the platform UnifiedBackend selected) and
-`cairn = nothing` (no kernel objects), and `load_simulation` rebuilds it with `build_solver(solver_config(…), D)`, the
-code both `Solver` constructors end with: the kernels are built again and the device picked on the machine that loads the file
-(a file written on a GPU machine opens on a laptop, which runs it on its host unless it has a GPU). Files written
-before still load (their kernels and `exec` are ignored).
+**Format change (Phase 4 steps 4c–4d, `feat-continuum`):** the `Run` replaced the `Simulation` (`"simulation"` key,
+`<name>_simulation.jld2`: a `Problem` with its compiled solver, stored as its configuration by `stored_solver` and
+rebuilt by `load_simulation`, and the folder). `load_run` refuses a file without the `"run"` key, and one whose stored
+types no longer match, saying to set it up again from its case TOML. Before the `Simulation` the file held
+`"problem"`, `"paths"` and `"misc"`, and before `refactor-init-problem-spec` five keys (`ic/problem`, …); none load.
+(`cfg["instr"]`, seen in old scripts, was never the key.) `test_column.jl` once lagged a layout change for a long
+stretch, see `.claude/bug/fixed/test-collapse-renamed-and-fixed.md`.
 
 **Format change:** one `Solver` struct (`refactor-solver-split`) replaced `ExplicitSolver`/`ImplicitSolver`, its
 `solution` as text, holding no case and no physics (`material`, `grf`, `bcs` are the case's; the run settings lost the folder),
@@ -36,9 +33,28 @@ again from its case TOML (`plot.what` there was written by name, which still loa
 regenerate them with `setup(<example>_case(...))`.
 
 **The problem as TOML beside the `.jld2`:** `setup` also writes `<name>_case.toml`
-(`save_case`) next to `<name>_simulation.jld2`, so a run's setup can be read, edited, reloaded
+(`save_case`) next to `<name>_run.jld2`, so a run's setup can be read, edited, reloaded
 (`load_case`) and rebuilt without the `.jld2` (provenance; skipped with a warning when a zone is a
 `Region` predicate, which TOML cannot hold). The `.jld2` layout is unchanged.
+
+**Format change (case TOML), by part** (`feat-continuum`, EasyDraw ported from PFEMDraw): a case file's tables are
+parts: `[space]` (the domain, `[[space.zone]]`, `[[space.group]]`), each value in the table of its key's first part
+(`[case.zone.<name>]`, `[case.defaults]` for ElastoPlasm's keys, which have no dot; `[evolution.sides]`; one table per
+option section, `[material]`, `[basis]`, …; `[run]`). Files written before (`[domain]`, `[settings.*]`) still load.
+The examples' files (`src/home/script/cases/`) are in this format.
+
+**Format change (case TOML): the shared keys** (`feat-continuum`, Phase 4 step 2, 2026-12-17): a case's physics is
+written in the keys of EasyDraw's shared description (`get_shared_keys()`: `[material.zone.<name>.mechanical]`,
+`[material.zone.<name>]` for `rho_s`/`n0`, `[fields.zone.<name>]` for `T0`/`v0`, `[material.defaults]`,
+`[material.mechanical]` with `law`/`model`/`behaviour`, `fields.T = "on"` instead of `run.thermal`). A file in
+ElastoPlasm's keys of before (`[case.zone.<name>]`, `[case.defaults]`, `[material]` with `elastic`/`plastic`,
+`run.thermal`) is refused with the key to write; set it up again from its example. `.jld2` files are not affected.
+
+**Format change (case TOML): periods** (Phase 4 step 4a): a case's times, workflow and load steps are its periods,
+`[[evolution.period]]` (`analysis`, `elastic`, `duration`, `ramp`) with `[[sequence.period]]` (`load_steps`), and
+`[run]` holds only the `folder`. A `[run]` with `te`, `tg`, `tep`, `workflow` or `lstps` is refused; set the case up
+again from its example. The examples' files were rewritten so (every run the same; the thermal example's empty plastic
+stage, `tep = 0`, is no longer a second workflow).
 
 **Case files since `refactor-case-in-easydraw`:** the format is unchanged, but a roller side is no longer written
 (`case_settings`; roller is what a side not set is), so the examples' files lost their all-roller `[settings.sides]`;
@@ -75,6 +91,6 @@ A case TOML with an `[settings.options.nonloc]` table is refused as an unknown o
 lost `workflow`/`lstps` (now `problem.solver.run`) (`refactor-solver-split`), so `.jld2` files written before don't
 load; `load_simulation` says so. Set them up again from their case TOML.
 
-**HDF5 output beside it:** with `output.status`, a run also writes `<name>_output.h5` in the simulation's
+**HDF5 output beside it:** with `output.status`, a run also writes `<name>_output.h5` in the run's
 folder (plain HDF5, one array per recorded field with frames last); see "Recording a run" in
 `operations.md`. The `.jld2` stays the setup/restart file, the `.h5` the time series for analysis.

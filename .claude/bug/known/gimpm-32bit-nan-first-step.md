@@ -2,6 +2,10 @@
 
 **Status: open, root cause not investigated.** Workaround: run GIMP in 64-bit (the default).
 
+To reproduce since Phase 4 (`feat-continuum`; the calls below are the API of the time):
+`solve!(setup(slump(; basis=(; which="gimpm"), dtype=(; precision="32-bit precision (or single precision)"))))`,
+the first dynamic period's first step.
+
 Under `dtype = (; T0=(Int32, Float32), bits=Int32(32), precision="32-bit precision (or single precision)")`,
 the stock 2D slump (`slump_problem([64.1584, 16.0396], [40, 10]; cli()..., dtype=...)`) with
 `basis = (; get_default().basis..., which="gimpm")` throws `InexactError: trunc(Int32, NaN)` in

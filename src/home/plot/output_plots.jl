@@ -25,7 +25,7 @@ frame_title(name, t, loadstep) = loadstep ? "$(uppercasefirst(name)), at load st
 """
     plot_output(file, field="point/solid/p"; frame=lastindex, component=nothing, dpi=500, file_out=nothing) -> Plot
 
-Draw one recorded frame of a point field from an HDF5 output (`execute!` with `output.status`),
+Draw one recorded frame of a point field from an HDF5 output (`solve!` with `output.status`),
 as the live plots do: the points at their recorded positions (`point/base/x`; in 3D the x–z plane),
 coloured by the field, with the same colour map, unit and limits where the field has a live-plot
 setting, titled "at t = …" or "at load step …". A vector field shows its magnitude or `component`.

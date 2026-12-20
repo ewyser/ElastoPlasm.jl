@@ -35,6 +35,11 @@ postponed it.
 in the scratch experiment; the 192 earlier cases unchanged (smpm 24/48, gimpm with the default stretch update
 24/48, bsmpm and mlsmpm 48/48). The renormalized F-bar map back is still not applied.
 
+**Sweep on `feat-continuum`** (2026-12-17, after Phase 4: `solve!` per period, the non-local axis replaced by
+`eta_vp ∈ {0, 1 kPa·s}`, von Mises `c0` read as √J₂, 2D DP by Popov et al. Eq 13): **191/240**, `smpm` 24/48, stretch
+`gimpm` 25/48 (one more than before), uGIMP 46/48, `bsmpm` and `mlsmpm` 48/48: the same instabilities, no new failure
+class.
+
 **Latest sweep** (branch `fix-explicit-end-time-and-cfl-step`, after `get_dt` took the smallest cell,
 see `.claude/bug/fixed/get-dt-maximum-over-axes.md`): **144/192**, the 47 cases below plus
 `slump_2d_gimpm_hencky_std_locktrue_musltrue_nlfalse` (BoundsError at a negative element index, like its
