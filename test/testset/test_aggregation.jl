@@ -3,7 +3,7 @@
     # 2026 Algorithm 2), on the §4.3 block over the paper's grid (h = 1 m)
     EP = ElastoPlasm
     function block_problem(; kw...)
-        c = block([16, 9]; plot=(; status=false), stab=(; aggregate=true), kw...)
+        c = example("block", [16, 9]; plot=(; status=false), stab=(; aggregate=true), kw...)
         D, S = discretize(c), sequence(c)
         p = EP.period_problem(D, S, 1, :static)                               # the block's equilibrium
         EP.ignite(p.mpts, p.mesh, p.basis, p.solver)
@@ -54,7 +54,7 @@
         its = relax(block_problem(); lstps=2, G=10.0)
         @test all(its .< 1_000)
         @test_throws ArgumentError relax(block_problem(; basis=(; which="bsmpm")); lstps=1)
-        c = block([16, 9]; plot=(; status=false), stab=(; aggregate=true), basis=(; which="bsmpm"))
+        c = example("block", [16, 9]; plot=(; status=false), stab=(; aggregate=true), basis=(; which="bsmpm"))
         @test any(contains("stab.aggregate"), check_case(c).errors)
     end
 end

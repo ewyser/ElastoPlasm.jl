@@ -1,3 +1,7 @@
+# Two elastic disks of radius 0.1 m in a 1 × 1 m domain, centred at (0.25, 0.25) and (0.75, 0.75) m, moving towards
+# each other at 10.5 m/s.
+#   file = setup(example("collision")); solve!(file)
+
 [space]
 L = [1.0, 1.0]
 nel = [20, 20]

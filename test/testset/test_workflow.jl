@@ -90,7 +90,7 @@ end
                             try
                                 @suppress begin
                                     basiscfg = merge(basis, transfer)
-                                    jld2     = setup(slump(geom.nel; folder="test/$(name)", grf=cfg_grf, basis=basiscfg, material=material, stab=merge(stab, (; eta_vp=eta))))
+                                    jld2     = setup(example("slump", geom.nel; folder="test/$(name)", grf=cfg_grf, basis=basiscfg, material=material, stab=merge(stab, (; eta_vp=eta))))
                                     status   = solve!(jld2) == jld2
                                 end
                             catch e

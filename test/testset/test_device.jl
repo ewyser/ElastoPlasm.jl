@@ -60,8 +60,8 @@ HAS_JLARRAYS && @eval using JLArrays
             ]
             for (name, opts) ∈ configs
                 @testset "$name: device run ≈ host run" begin
-                    hc = short(slump([16, 4]; noplot..., opts...))
-                    dc = short(slump([16, 4]; noplot..., opts..., backend=(; select="device")))
+                    hc = short(example("slump", [16, 4]; noplot..., opts...))
+                    dc = short(example("slump", [16, 4]; noplot..., opts..., backend=(; select="device")))
                     host, dev = solve!(discretize(hc), sequence(hc)), solve!(discretize(dc), sequence(dc))   # both periods
                     @test EP.exec_backend(first_problem(dc).solver) isa JLBackend && EP.exec_backend(first_problem(hc).solver) isa CPU
                     a, b = arrays((host.mpts, host.mesh, host.basis)), arrays((dev.mpts, dev.mesh, dev.basis))
@@ -72,13 +72,13 @@ HAS_JLARRAYS && @eval using JLArrays
                 end
             end
             @testset "3D" begin
-                hc = short(slump([8, 2, 2]; width=L[2], noplot...); te=0.1)
-                dc = short(slump([8, 2, 2]; width=L[2], noplot..., backend=(; select="device")); te=0.1)
+                hc = short(example("slump", [8, 2, 2]; width=L[2], noplot...); te=0.1)
+                dc = short(example("slump", [8, 2, 2]; width=L[2], noplot..., backend=(; select="device")); te=0.1)
                 host, dev = solve!(discretize(hc), sequence(hc)), solve!(discretize(dc), sequence(dc))
                 @test all((((_, x), (_, y)),) -> same(x, y), zip(arrays((host.mpts, host.mesh)), arrays((dev.mpts, dev.mesh))))
             end
             @testset "the device copy: device arrays only, back to the same types" begin
-                c = slump([16, 4]; noplot..., basis=(; which="gimpm", trsfr="apic"), backend=(; select="device"))
+                c = example("slump", [16, 4]; noplot..., basis=(; which="gimpm", trsfr="apic"), backend=(; select="device"))
                 p = first_problem(c)
                 d = EP.to_device((p.mpts, p.mesh, p.basis), p.solver)
                 @test all(((_, x),) -> x isa JLArray, arrays(d))                           # no host array left in a kernel argument
@@ -87,10 +87,10 @@ HAS_JLARRAYS && @eval using JLArrays
                 @test_throws Exception d[1].x[1]                                           # element access from the host refused
             end
             @testset "dynamic relaxation and thermal refuse a device" begin
-                bc = block([8, 4]; noplot..., backend=(; select="device"))
+                bc = example("block", [8, 4]; noplot..., backend=(; select="device"))
                 q  = first_problem(bc)                                                     # the block's equilibrium
                 @test_throws ArgumentError EP.elastoquasistatic!(q.mpts, q.mesh, q.basis, q.time, q.solver; lstps=1)
-                tc = short(thermal([8, 2]; noplot..., backend=(; select="device")))
+                tc = short(example("thermal", [8, 2]; noplot..., backend=(; select="device")))
                 t  = first_problem(tc)
                 @test_throws ArgumentError EP.thermodynamic!(t.mpts, t.mesh, t.basis, t.time, t.solver)
             end

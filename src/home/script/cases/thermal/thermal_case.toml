@@ -1,3 +1,6 @@
+# Heat diffusing out of a 64.16 × 16.04 m block of material filling the domain, its sides held at their temperature.
+#   file = setup(example("thermal")); solve!(file)
+
 [space]
 L = [64.1584, 16.0396]
 nel = [40, 10]

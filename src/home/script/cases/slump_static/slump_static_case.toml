@@ -1,3 +1,9 @@
+# The slump (slump_case.toml) loaded quasi-statically, then flowing: the same body and options, its periods an elastic
+# equilibrium in 10 load steps (dynamic relaxation, gravity in full) then 5 s of dynamic plastic flow (explicit). On its
+# smooth base the equilibrium spreads the slope by up to 1.4 m, where the slump's explicit loading, 10 s with gravity
+# ramped, is still moving (0.29 m/s at 10 s).
+#   file = setup(example("slump_static")); solve!(file)
+
 [space]
 L = [64.1584, 16.0396]
 nel = [40, 10]
@@ -24,10 +30,8 @@ phi = 0.1308996938995747
 T0 = 879.4499999999999
 
 [[evolution.period]]
-analysis = "dynamic"
-duration = 10.0
+analysis = "static"
 elastic = true
-ramp = 10.0
 [[evolution.period]]
 analysis = "dynamic"
 duration = 5.0
@@ -40,7 +44,11 @@ right = "roller"
 top = "roller"
 
 [run]
-folder = "slump"
+folder = "slump_static"
+
+[[sequence.period]]
+load_steps = 10
+[[sequence.period]]
 
 [stab]
 eta_vp = 10000.0

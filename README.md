@@ -60,7 +60,7 @@
     julia> using ElastoPlasm
     ┌ Welcome to ϵlastσPlasm 👻 v0.4.2
     │ New comer ? Try slumping out
-    │   file = setup(slump(; cli()...));
+    │   file = setup(example("slump"; cli()...));
     └   solve!(file);
 
     julia> 

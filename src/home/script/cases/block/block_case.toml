@@ -1,3 +1,9 @@
+# The 8 × 8 m self-weight block of Sutcliffe et al. (2026, IJNME 127:e70384) §4.3, in a 16 × 9 m domain: von Mises
+# (the paper's ρ_y = 20 kPa read as a Lode radius, √(2J₂) ≤ 20 kPa, so c0 = 20/√2 kPa, c0 being a √J₂ strength),
+# Hencky, ρ0 = 1111 kg/m³, E = 1 MPa, ν = 0.3, a smooth base, GIMP, h = 0.25 m; one elastic equilibrium (dynamic
+# relaxation). The paper's grid, h = 1 m, plastic:
+#   file = setup(example("block", [16, 9]; periods=[static_period(; plastic=true)])); solve!(file)
+
 [space]
 L = [16.0, 9.0]
 nel = [64, 36]

@@ -4,14 +4,14 @@ Typical end-to-end run (this is also the standard smoke test after any refactor)
 
 ```julia
 using ElastoPlasm
-file = setup(slump(; cli()...))          # the slump's case file → Discretum + Sequence → Run, saved; the .jld2 path
+file = setup(example("slump"; cli()...))   # the slump's case file → Discretum + Sequence → Run, saved; the .jld2 path
 solve!(file)                             # its periods, the file written back after each (resumes where it stopped)
 D    = load_run(file).discretum          # the end state: D.mpts, D.mesh, D.basis, D.t, D.period
 # or entirely in memory, no .jld2:
-case = slump([80, 20])                   # another grid (cells per axis), the same geometry
+case = example("slump", [80, 20])          # another grid (cells per axis), the same geometry
 D    = solve!(discretize(case), sequence(case))
 # one case, other numerics: overrides merged over its options, the physics and periods as they are
-file = setup(slump(); basis=(; which="gimpm"), folder="slump_gimp")
+file = setup(example("slump"); basis=(; which="gimpm"), folder="slump_gimp")
 ```
 
 **The types** (Phase 4 of `feat-continuum`, after PFEMlasm's API): a `Case` (EasyDraw's: geometry, physics, periods)
@@ -28,14 +28,18 @@ resumed by `solve!(file)` (`solve!(run)` in memory). They replaced `Solver(case)
 catalog has no `evolves` key; `sequence(periods)` in code takes one). See the diagram in `architecture.md`.
 
 - **Every example is a case file** (branch `feat-continuum`; the user: "having slump_case.toml instead of
-  functions"): `cases/<name>/<name>_case.toml` (`example_file(name)`), and its function a loader of it,
-  `slump(nel=nothing; width, folder, periods, kwargs...)` → `Case` (`load_example`, `src/home/script/example/`):
-  `nel` changes the grid, not the geometry (three entries and a `width` extrude a 2D example along y); `kwargs` are
-  solver options merged over the file's field by field (`merge_options`; `bcs` sets the sides); `folder` the run's
-  folder, `periods` other periods (`static_period`, `dynamic_period`). Edit an example in its file (by hand, or `draw_case(load_case(example_file("slump")))`).
-  `cases/make_cases.jl` records how the files were written from the functions they replaced (it needs that older
-  ElastoPlasm). Every example's setup is bit-identical to the function's, but the fine slump (below). Until then each
-  example was a function building its case in code, with `L` and the material as arguments; `column` still is one.
+  functions", then "everything defined in slump.jl should normally already be available in slump_case.toml"):
+  `src/home/script/cases/<name>/<name>_case.toml` (`example_file(name)`), its description in its header (a TOML
+  comment), loaded by one function, `example(name, nel=nothing; width, folder, periods, kwargs...)` → `Case`
+  (`src/home/script/cases/cases.jl`; `example()` lists the names): `nel` changes the grid, not the geometry (three
+  entries and a `width` extrude a 2D example along y); `kwargs` are solver options merged over the file's field by
+  field (`merge_options`; `bcs` sets the sides, `material` the laws); `folder` the run's folder, `periods` other
+  periods (`static_period`, `dynamic_period`). Edit an example in its file (by hand, or
+  `draw_case(example("slump"))`). Until the audit of 2026-12-20 each example had its own loader function (`slump()`,
+  `block()`, …, in `src/home/script/example/`, their docstrings the descriptions now in the files' headers) and the
+  files sat in a root `cases/` folder with `cases/make_cases.jl`, which recorded how they were first written from the
+  functions before them (it needed that older ElastoPlasm; deleted, in git history). `column` is still a function
+  (`src/home/script/cases/column.jl`): its geometry and time follow its arguments.
 - `slump`: 64.16 × 16.04 m, two polygons, the slope (`z = 0.625 Lx − 1.25 x` up to 12.03 m, the highest sub-cell
   boundary below 12.8 m on 40 × 10 cells) and the base layer below 3.84 m (`phi = 7.5°`, three times warmer).
   **The geometry no longer follows the grid**: the function put the slope's top on each grid's sub-cell lattice, so
@@ -43,9 +47,9 @@ catalog has no `evolves` key; `sequence(periods)` in code takes one). See the di
   reference change); a mesh comparison now compares one slope. Viscoplastic, `stab.eta_vp = 1.0e4` Pa·s (in its file,
   not `get_default()`'s 0; a `stab` given merges over it field by field): the user's choice once non-local
   regularization was dropped, see "Capped Drucker–Prager and viscoplasticity on the slump" in
-  `planned-improvements.md`. `slump(; cli()...)` keeps it (`cli()` returns only what is chosen).
-- `slump_static(nel)` (Phase 4 step 6, route 1): the slump loaded quasi-statically then flowing, its own case file
-  (`cases/slump_static/`, the slump's but for its periods and folder): an elastic equilibrium in 10 load steps (dynamic
+  `planned-improvements.md`. `example("slump"; cli()...)` keeps it (`cli()` returns only what is chosen).
+- `slump_static` (Phase 4 step 6, route 1): the slump loaded quasi-statically then flowing, its own case file
+  (`src/home/script/cases/slump_static/`, the slump's but for its periods and folder): an elastic equilibrium in 10 load steps (dynamic
   relaxation, gravity in full), then 5 s of dynamic plastic flow (explicit). At 40 × 10 (`-t 1`): loading 22 s
   (~2,200–2,500 iterations per load step) against 13 s for the slump's 10 s explicit loading; at the end the slope's
   upper face is at x = 29.0 m against 28.0 m and the top-1% plastic strain 1.24 against 1.33 (figure
@@ -54,13 +58,13 @@ catalog has no `evolves` key; `sequence(periods)` in code takes one). See the di
   across a section is held by the thin base layer alone), while the explicit loading is still moving at 10 s (0.29 m/s;
   the horizontal force across x ≈ 5 m falls from 211 to 43 kN/m over 30 s more), so its pressure near K0 (14% above the
   equilibrium's) is a transient.
-- `collapse(nel)`: a dry granular Drucker–Prager block `[0, 0.2] × [0, 0.1]` m released under gravity in a
+- `collapse`: a dry granular Drucker–Prager block `[0, 0.2] × [0, 0.1]` m released under gravity in a
   0.92 × 0.22 m domain, as MaterialPointSolver.jl's `2d_collapse.jl` reference
   (`LandslideSIM/Archive_MaterialPointSolver.jl_paper`): domain, block and material (`ρ0`, `E`, `ν`, `ϕ`,
   `c0 = cr = 0`) match it; `:fixed` (no-slip) base, needed for the material to pile up. **Not to be confused with
   `column`**, the elastic self-weight column convergence test (`test_column.jl`); see
   `.claude/bug/fixed/test-collapse-renamed-and-fixed.md`.
-- `block(nel)`: the 8 × 8 m self-weight block of Sutcliffe et al. (2026) §4.3 (von Mises, the paper's
+- `block`: the 8 × 8 m self-weight block of Sutcliffe et al. (2026) §4.3 (von Mises, the paper's
   `ρ_y = 20 kPa` read as a Lode radius, `√(2J₂) ≤ 20 kPa`, so `c0 = 20/√2 = 14.14 kPa` in the shared √J₂ meaning, smooth base, GIMP, 64 × 36 cells, h = 0.25 m, in its file). Its one period is an equilibrium (dynamic relaxation),
   elastic, `g = 9.81`; elastic, the base pressure is 37.7 kPa (~16 s). The paper's `G = 10` is not expressible until
   ElastoPlasm reads `evolution.G` (internally, `elastoquasistatic!(mpts, mesh, basis, time, solver; lstps, G, plastic)`).
@@ -73,7 +77,7 @@ catalog has no `evolves` key; `sequence(periods)` in code takes one). See the di
   block or ball describes is a `Region(x -> …)` zone, so there is one construction path.
 - `cli()` (`src/home/api/solver/cli.jl`) parses interactive/CLI overrides for solver
   config; `cli(; ui=true)` prompts interactively, `cli()` with no args returns nothing (the
-  example's and `get_default()`'s values apply) — pass its result as `kwargs...` into `slump`.
+  example's and `get_default()`'s values apply) — pass its result as `kwargs...` into `example(name; …)`.
 - The compiled solver (`Solver{T1,T2,D}`, `src/boot/needs/types/solver.jl`) is internal: `solve!` builds one per period
   with `build_solver` (`src/home/api/solver/build.jl`) from the sequence's options (`get_default()` merged with the
   case's and the overrides, `solver_instr`), for the discretum's `T1`, `T2`, `D`, the solution the period's
@@ -213,7 +217,7 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   files write every side, as the shared default is free while ElastoPlasm's is roller); then one table per ElastoPlasm
   option section, `[basis]`, `[stab]`, `[grf]`, … (booleans, numbers and number lists as such, other values as their
   `get_option()` label, quantities by key; `option_value` maps back and accepts any number for a numeric option), and
-  `[run]`. The examples' files were rewritten in these keys on 2026-12-17 (`cases/make_cases.jl` says how), each setup
+  `[run]`. The examples' files were rewritten in these keys on 2026-12-17 (with `cases/make_cases.jl`, since deleted), each setup
   bit-identical; a file in ElastoPlasm's own keys of before (`[case.zone.<name>]`, `[material]` with `elastic`/`plastic`,
   `run.thermal`) is refused, naming the key to write. Geometry and settings can also be files of their own
   (`save_layout(file, case.layout)`, `save_settings(file, case.settings)`, `load_case(geometry, settings)`). A file of
@@ -237,7 +241,7 @@ save_case("layers.toml", case); case = load_case("layers.toml")
 ```julia
 using ElastoPlasm
 case = draw_case()                       # opens on the Layout step, blocks until Create…; returns a Case
-case = draw_case(slump())                # edit a case
+case = draw_case(example("slump"))       # edit a case
 case = draw_case("layers.toml")          # or a case file
 solve!(setup(case))
 ```
@@ -476,7 +480,7 @@ solve!(setup(case))
 ### Recording a run (HDF5 output)
 
 ```julia
-case = slump(; cli()..., plot=(; status=false),
+case = example("slump"; cli()..., plot=(; status=false),
                   output=(; status=true, every=0.5, what=(; point=(; solid=["u", "p", "epII"]))))
 file = setup(case)
 solve!(file)                                                        # writes <name>_output.h5 beside the .jld2
@@ -525,7 +529,7 @@ plot_output(f, "point/solid/p"; frame=7); animate_output(f, "point/solid/p"); pl
 
 ```julia
 using CUDA, ElastoPlasm               # CUDA in the environment: UnifiedBackend's CUDA extension registers the GPU
-case = slump(; backend=(; select="device"))
+case = example("slump"; backend=(; select="device"))
 solve!(setup(case))        # its dynamic periods on the GPU; results back on the host
 ```
 
@@ -684,7 +688,7 @@ from its continuum, `grf` and `bcs` by `case_physics`): overrides refuse them (`
 Two ways to change solver behaviour:
 
 1. **Per-run override (preferred, no code change)** — pass any of these keys as
-   keyword arguments to a case constructor (`slump`, every section) or to `setup`/`sequence`/`discretize`/
+   keyword arguments to `example(name; …)` (every section) or to `setup`/`sequence`/`discretize`/
    `check_case` (the numerical sections); `solver_instr` only keeps
    kwargs whose top-level keys exist in `default` (unrecognized ones get a `@warn`, not
    an error), then merges them over `default` field by field (`merge_config`): a partial
@@ -697,7 +701,7 @@ Two ways to change solver behaviour:
    `thermal_problem`'s and `test_basis.jl`'s `basis=(;which=...)` lost `trsfr`/`C_pf`;
    full sections, as most callers still pass, merge exactly as before.) Example:
    ```julia
-   setup(slump(; basis=(; which="gimpm", trsfr="apic"), stab=(; damping=0.1)))
+   setup(example("slump"; basis=(; which="gimpm", trsfr="apic"), stab=(; damping=0.1)))
    ```
 2. **Change the package-wide default** — edit the literal value in `get_default()`
    directly. Do this only for a genuine change of the shipped default behaviour, not
@@ -715,14 +719,14 @@ holds, like the laws) goes into `get_physics_sections()` and a `Case` field inst
 
 ### Using `cli()`
 
-`cli(; ui::Bool=false)` returns the options chosen, a `Dict{Any,Any}` of kwargs suitable for splatting into `slump` as
+`cli(; ui::Bool=false)` returns the options chosen, a `Dict{Any,Any}` of kwargs suitable for splatting into `example(name; …)` as
 `cli()...` (not into `Solver(; …)`, which refuses its physics sections). **Only what is chosen**: the example's own
 defaults (`slump`'s `stab.eta_vp`, `collapse`'s fixed base and laws) and then `get_default()` give the rest. Until the
 `slump` example got its own `eta_vp` it returned `get_default()`'s whole tree, which silently overrode every example's
 own defaults (e.g. `collapse(nel; cli()...)` lost its fixed base).
 
-- `cli()` (default, `ui=false`) — **non-interactive**, returns an empty `Dict`: `slump(; cli()...)` is
-  `slump()`.
+- `cli()` (default, `ui=false`) — **non-interactive**, returns an empty `Dict`: `example("slump"; cli()...)` is
+  `example("slump")`.
 - `cli(ui=true)` — **interactive**: first a `MultiSelectMenu` to pick which top-level
   sections to configure, then a `RadioMenu`/`MultiSelectMenu` per leaf option (nested
   sections handled recursively; sections with a `status` field skip sub-prompts when

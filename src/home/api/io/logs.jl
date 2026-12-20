@@ -19,14 +19,14 @@ function welcome_log(; greeting::String="Welcome to ϵlastσPlasm 👻 v$(get_ve
     printstyled("┌ $greeting\n", color=:green, bold=true)
     printstyled("│", color=:green, bold=true); println(" New comer ? Try $(showcase) out")
     if showcase == "slumping"
-        printstyled("│", color=:green, bold=true); println("   file = setup(slump(; cli()...));")
+        printstyled("│", color=:green, bold=true); println("   file = setup(example(\"slump\"; cli()...));")
         printstyled("└", color=:green, bold=true); println("   solve!(file);")
     elseif showcase == "heating"
-        printstyled("│", color=:green, bold=true); println("   file = setup(thermal([80,20]));")
+        printstyled("│", color=:green, bold=true); println("   file = setup(example(\"thermal\", [80,20]));")
         printstyled("└", color=:green, bold=true); println("   solve!(file);")
     elseif showcase == "collapsing"
         printstyled("│", color=:green, bold=true); println("   nel  = [92,22];")
-        printstyled("│", color=:green, bold=true); println("   file = setup(collapse(nel));")
+        printstyled("│", color=:green, bold=true); println("   file = setup(example(\"collapse\", nel));")
         printstyled("└", color=:green, bold=true); println("   solve!(file);")
     else
         printstyled("└", color=:green, bold=true); println("   ...$(showcase) ?!? \e[5m¯\\_(ツ)_/¯\e[0m")

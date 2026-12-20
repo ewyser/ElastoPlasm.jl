@@ -1,20 +1,22 @@
-export example_file
+export example, example_file
 
 """
     example_file(name) -> String
 
-The case file of the example `name` (`"slump"`, `"collapse"`, `"block"`, `"thermal"`, `"collision"`):
-`cases/<name>/<name>_case.toml` in the package. The file is the example; its function (`slump()`, …) loads it.
-`cases/make_cases.jl` records how each was first written.
+The case file of the example `name`: `src/home/script/cases/<name>/<name>_case.toml` in the package. The file is the
+example, its description in its header; [`example`](@ref) loads it.
 """
 function example_file(name::AbstractString)
-    return joinpath(dirname(SRC), "cases", name, "$(name)_case.toml")
+    return joinpath(@__DIR__, name, "$(name)_case.toml")
 end
 
 """
-    load_example(name, nel=nothing; width=nothing, folder=nothing, periods=nothing, kwargs...) -> Case
+    example() -> Vector{String}
+    example(name, nel=nothing; width=nothing, folder=nothing, periods=nothing, kwargs...) -> Case
 
-The example `name` read from its case file ([`example_file`](@ref)), with changes:
+The examples' names (each a folder beside this file with its case file: `"slump"`, `"slump_static"`, `"block"`,
+`"collapse"`, `"thermal"`, `"collision"`); or the example `name` read from its case file ([`example_file`](@ref), whose
+header describes it), with changes:
 
 - `nel`: another grid (cells per axis); the geometry stays the file's. Three entries make a 2D example 3D,
   extruded along y over `width` [m]: its x–z shapes extend along y.
@@ -22,11 +24,21 @@ The example `name` read from its case file ([`example_file`](@ref)), with change
 - `kwargs`: solver options (`get_default()`'s sections, e.g. `cli()...`), merged over the file's field by field (a
   value that is not a section, such as a list, replaces it); `bcs` sets the sides.
 
+```julia
+example()                                      # the examples
+file = setup(example("slump"; cli()...))       # the slump, options from the command line
+file = setup(example("slump", [80, 20]))       # on a finer grid
+```
+
 # Throws
-- `ArgumentError`: when `nel` has three entries for a 2D example and no `width` is given, or another number of
-  entries than the domain has.
+- `ArgumentError`: an example that does not exist; `nel` with three entries for a 2D example and no `width`, or
+  another number of entries than the domain has.
 """
-function load_example(name::AbstractString, nel=nothing; width=nothing, folder=nothing, periods=nothing, kwargs...)
+function example()
+    return sort([d for d ∈ readdir(@__DIR__) if isfile(example_file(d))])
+end
+function example(name::AbstractString, nel=nothing; width=nothing, folder=nothing, periods=nothing, kwargs...)
+    isfile(example_file(name)) || throw(ArgumentError("no example \"$name\"; the examples: $(example())"))
     case = load_case(example_file(name))
     l, s = case.layout, case.settings
     L = l.L

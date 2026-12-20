@@ -67,7 +67,8 @@ host) as `solver.backend.exec`, activated (`activate!`); `exec_backend(solver)` 
   written, checked against each other; ElastoPlasm reads them (`discretize(case)`, `sequence(case)`, through EasyDraw's `case_continuum`/`case_evolution`) and writes them in
   its own terms (`Case(layout, case_settings(; …, periods=[static_period(), dynamic_period(5.0; plastic=true)]))`); set up by `setup` and stored as one
   TOML (`save_case`/`load_case`; geometry and settings may be separate files); every example is a case file
-  (`cases/<name>/<name>_case.toml`, loaded by `slump(nel)`, …; `slump_static` is the slump loaded to equilibrium by
+  (`src/home/script/cases/<name>/<name>_case.toml`, its description in its header, loaded by `example("slump", nel)`, …;
+  `example()` lists them; `slump_static` is the slump loaded to equilibrium by
   dynamic relaxation then flowing explicitly, periods of one case), and the drawing window (EasyDraw's) edits both. See "Describing a case" in
   `.claude/docs/operations.md`.
 - Construction order is always **mesh → material points → basis** (basis depends on

@@ -64,7 +64,7 @@
         @test isfile(f) && output_series(f, "point/solid/p"; point=1).t[end] == D.t
     end
     @testset "load steps" begin
-        c = EP.block([16, 9]; plot=(; status=false), output=out(), folder="test/out_block")
+        c = example("block", [16, 9]; plot=(; status=false), output=out(), folder="test/out_block")
         c.settings.sequence[1]["sequence"]["load_steps"] = 2
         b = setup(c)
         solve!(b)

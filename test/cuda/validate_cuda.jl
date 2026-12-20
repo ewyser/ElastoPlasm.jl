@@ -60,7 +60,7 @@ for (dims, nel) ∈ (("2D", [16, 4]), ("3D", [8, 2, 2])), (name, opts) ∈ confi
                             "hypoelastic", "Float32") && continue
     key = "$dims, $name"
     t = @elapsed compile[key] = try
-        c = with_run(slump(nel; width=L2[2], noplot..., opts..., DEVICE...); te=0.02)
+        c = with_run(example("slump", nel; width=L2[2], noplot..., opts..., DEVICE...); te=0.02)
         p = solve!(discretize(c), sequence(c))                          # its two periods, elastic then plastic
         all(v -> all(isfinite, v), p.mpts.x) && all(isfinite, p.mpts.J) ? "ok" : "ok (ran; non-finite values)"
     catch e
@@ -88,8 +88,8 @@ for (name, opts, plastic, te) ∈ (("elastic, Float64", (;), false, 0.5),
                                  ("plastic, DP, Float32", (; dtype=(; precision="32-bit precision (or single precision)")), true, 1.0))
     try
         tep = plastic ? te/2 : 0.0                                       # a plastic period after the elastic one, or none
-        hc = with_run(slump([40, 10]; noplot..., opts...); te, tep)
-        dc = with_run(slump([40, 10]; noplot..., opts..., DEVICE...); te, tep)
+        hc = with_run(example("slump", [40, 10]; noplot..., opts...); te, tep)
+        dc = with_run(example("slump", [40, 10]; noplot..., opts..., DEVICE...); te, tep)
         host, dev = solve!(discretize(hc), sequence(hc)), solve!(discretize(dc), sequence(dc))
         a, b = fields(host), fields(dev)
         rel = Dict(k => norm(a[k] .- b[k]) / max(norm(a[k]), floatmin()) for k ∈ keys(a))
@@ -123,7 +123,7 @@ timing = Dict{String,Any}()
 for nel ∈ sizes, (prec, dt) ∈ (("Float64", (;)), ("Float32", (; dtype=(; precision="32-bit precision (or single precision)"))))
     key = "$(join(nel, "x")), $prec"
     try
-        hc, dc = slump(nel; width=L2[2], noplot..., dt...), slump(nel; width=L2[2], noplot..., dt..., DEVICE...)
+        hc, dc = example("slump", nel; width=L2[2], noplot..., dt...), example("slump", nel; width=L2[2], noplot..., dt..., DEVICE...)
         h = step_time(first_problem(hc))
         d = step_time(first_problem(dc))
         n = discretize(hc).mpts.nmp
@@ -137,7 +137,7 @@ report["timing"] = timing
 
 # ---- 5. a run set up for the device loads where CUDA is not loaded (ElastoPlasm's own environment), solved on its host
 file = joinpath(mktempdir(), "device_run.jld2")
-sc = slump([16, 4]; noplot..., DEVICE...)
+sc = example("slump", [16, 4]; noplot..., DEVICE...)
 save_run(Run(discretize(sc), sequence(sc)), file)
 cmd = `$(Base.julia_cmd()) --project=$ROOT -e 'using Pkg; Pkg.instantiate(; io=devnull); using ElastoPlasm; r = load_run(ARGS[1]); p = ElastoPlasm.period_problem(r.discretum, r.sequence, 1, :dynamic); print(nameof(typeof(ElastoPlasm.exec_backend(p.solver))))' $file`
 report["roundtrip"] = try

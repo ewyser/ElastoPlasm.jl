@@ -111,7 +111,7 @@
             @test solve!(D, S).period == D.period                                        # nothing left to solve
         end
         @test EP.period_kind.(sequence(mixed).periods) == [:static, :dynamic] && sequence(mixed).load_steps[1] == 2
-        @test EP.period_kind.(sequence(slump_static()).periods) == [:static, :dynamic]          # the example of it
+        @test EP.period_kind.(sequence(example("slump_static")).periods) == [:static, :dynamic]          # the example of it
         P = EP.EasyDraw.Period
         @test EP.period_kind(P()) == :static && EP.period_kind(P(; duration=1.0, inertia=true)) == :dynamic
         @test EP.period_kind(P(; duration=1.0, evolves=(:T,))) == :thermal
@@ -250,7 +250,7 @@
         @test dirname(setup(other)) == dir * "_other"                                       # each case in its own folder
     end
     @testset "containers adapt: host arrays and back, unchanged" begin
-        c = EP.slump([16, 4]; plot=(; status=false), basis=(; which="gimpm", trsfr="apic"))
+        c = example("slump", [16, 4]; plot=(; status=false), basis=(; which="gimpm", trsfr="apic"))
         p = discretize(c)
         for x ∈ (p.mpts, p.mesh, p.basis)                                                  # the array types are parameters
             y = EP.Adapt.adapt(Array, x)

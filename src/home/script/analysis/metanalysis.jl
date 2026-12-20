@@ -42,7 +42,7 @@ function prepare_simulations!(nel, fid, paths)
                     what = ["epII"],
                 )
                 @suppress begin
-                    _ = setup(slump(nel; folder="$fid/sim_$sim", basis=basis, material=material, stab=stab, plot=plot))
+                    _ = setup(example("slump", nel; folder="$fid/sim_$sim", basis=basis, material=material, stab=stab, plot=plot))
                 end
                 next!(prog; desc="Preparing simulation(s) $sim/$nsim...")
                 sim += 1

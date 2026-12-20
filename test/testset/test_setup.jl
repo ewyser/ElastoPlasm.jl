@@ -24,15 +24,15 @@
     end
     # (problem, is the point order meaningful): the collision's disks may come in any order
     cases = [
-        ("slump 2D",   () -> setup(slump(; cli()..., noplot...))),
-        ("slump 3D",   () -> setup(slump([40, 10, 10]; width=L[2], cli()..., noplot...))),
-        ("slump GRF",  () -> (Random.seed!(1234); setup(slump(; cli()..., noplot..., grf=(; get_default().grf..., status=true))))),
-        ("slump fine", () -> setup(slump([80, 20]; cli()..., noplot...))),
-        ("collapse",   () -> setup(collapse([40, 20]; noplot...))),
-        ("block",      () -> setup(block(; noplot...))),
+        ("slump 2D",   () -> setup(example("slump"; cli()..., noplot...))),
+        ("slump 3D",   () -> setup(example("slump", [40, 10, 10]; width=L[2], cli()..., noplot...))),
+        ("slump GRF",  () -> (Random.seed!(1234); setup(example("slump"; cli()..., noplot..., grf=(; get_default().grf..., status=true))))),
+        ("slump fine", () -> setup(example("slump", [80, 20]; cli()..., noplot...))),
+        ("collapse",   () -> setup(example("collapse", [40, 20]; noplot...))),
+        ("block",      () -> setup(example("block"; noplot...))),
         ("column",     () -> setup(column([1, 20], 0.0, 1.0e4, 80.0, 50.0; noplot...))),
-        ("thermal",    () -> setup(thermal(; noplot...))),
-        ("collision",  () -> setup(collision(; noplot...))),
+        ("thermal",    () -> setup(example("thermal"; noplot...))),
+        ("collision",  () -> setup(example("collision"; noplot...))),
     ]
     # FNV-1a over the bits of the values (strings: their bytes)
     fnv(words) = foldl((h, w) -> (h ⊻ w) * 0x00000100000001b3, words; init=0xcbf29ce484222325)

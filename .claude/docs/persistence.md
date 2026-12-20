@@ -41,7 +41,7 @@ regenerate them with `setup(<example>_case(...))`.
 parts: `[space]` (the domain, `[[space.zone]]`, `[[space.group]]`), each value in the table of its key's first part
 (`[case.zone.<name>]`, `[case.defaults]` for ElastoPlasm's keys, which have no dot; `[evolution.sides]`; one table per
 option section, `[material]`, `[basis]`, …; `[run]`). Files written before (`[domain]`, `[settings.*]`) still load.
-The examples' files (`cases/`) are in this format.
+The examples' files (`src/home/script/cases/`) are in this format.
 
 **Format change (case TOML): the shared keys** (`feat-continuum`, Phase 4 step 2, 2026-12-17): a case's physics is
 written in the keys of EasyDraw's shared description (`get_shared_keys()`: `[material.zone.<name>.mechanical]`,

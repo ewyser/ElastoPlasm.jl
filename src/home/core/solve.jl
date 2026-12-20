@@ -13,7 +13,7 @@ of `periods` (`EasyDraw.Period`s) with one load step count each and options over
 
 # Examples
 ```julia
-case = slump()
+case = example("slump")
 D, S = discretize(case), sequence(case)
 solve!(D, S)
 ```
@@ -190,7 +190,7 @@ folder is the case's (its run settings' `folder`, else its file's folder), a nam
 
 # Examples
 ```julia
-file = setup(slump())
+file = setup(example("slump"))
 solve!(file)
 D = load_run(file).discretum               # the points, mesh and basis at the end
 ```

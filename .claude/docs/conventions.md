@@ -55,7 +55,7 @@
   pattern already validated on the sibling path (explicit ↔ dynamic_relaxation) rather
   than reinventing it — these two solver directories are meant to stay structurally
   parallel.
-- Verify refactors by actually running the `setup(slump(...))` → `solve!(file)`
+- Verify refactors by actually running the `setup(example("slump", …))` → `solve!(file)`
   pipeline end-to-end and inspecting real post-run field values (`load_run(file).discretum`),
   not just a clean load — a file can `include` cleanly and a run can finish and still be
   functionally broken (wrong kwarg name, stale dict key, matrix-style indexing into what's now a
