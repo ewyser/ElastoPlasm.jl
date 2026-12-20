@@ -17,7 +17,7 @@ end
 The example `name` read from its case file ([`example_file`](@ref)), with changes:
 
 - `nel`: another grid (cells per axis); the geometry stays the file's. Three entries make a 2D example 3D,
-  extruded along y over `width` [m] (its x–z shapes extend along y).
+  extruded along y over `width` [m]: its x–z shapes extend along y.
 - `folder`: the run's folder; `periods`: other periods (`static_period`, `dynamic_period`).
 - `kwargs`: solver options (`get_default()`'s sections, e.g. `cli()...`), merged over the file's field by field (a
   value that is not a section, such as a list, replaces it); `bcs` sets the sides.

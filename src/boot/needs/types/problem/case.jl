@@ -12,7 +12,7 @@ export AbstractShape, Polygon, Block, Ball, Region, Zone, Layout, Settings, load
 
 The default material of a case, in SI units with angles in radians: Young's modulus `E` [Pa], Poisson's ratio `nu`,
 grain density `rho0` [kg/m³], cohesion `c0` and residual cohesion `cr` [Pa], friction angle `phi` [rad], softening
-modulus `Hp` [Pa], tensile strength `sigt` [Pa] (≥ 0, read by the capped Drucker–Prager only, `"DPC"`), initial porosity `n0`, temperature `T` [K], specific heat capacity `cp` [J/(kg·K)], thermal
+modulus `Hp` [Pa], tensile strength `sigt` [Pa], ≥ 0 (read by the capped Drucker–Prager only, `"DPC"`), initial porosity `n0`, temperature `T` [K], specific heat capacity `cp` [J/(kg·K)], thermal
 conductivity `k` [W/(m·K)]. A case's settings override it (`defaults`, then each zone's values).
 """
 function get_material()
