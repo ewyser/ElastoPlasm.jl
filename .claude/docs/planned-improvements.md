@@ -524,8 +524,7 @@
   `c0 = 20/√2 kPa`, its run bit-identical); 2D Drucker–Prager by Popov et al. Eq 13 (results change, see "2D plane-strain
   invariants" below). Step 6 (done): the slump as an equilibrium then a dynamic period (`slump_static`, route 1,
   `operations.md`). Left: step 7, the docs, then the merge. Lost or
-  not expressible since 4d, to restore: the paper's `G = 10` for the §4.3 block (ElastoPlasm does not read
-  `evolution.G`, fixed at 9.81); a heat-only period in a case file (the catalog has no `evolves` key, so the `thermal`
+  not expressible since 4d, to restore: a heat-only period in a case file (the catalog has no `evolves` key, so the `thermal`
   example runs mechanics with its temperature; `sequence(periods)` in code takes one); a solver's `solution` set in a
   case is ignored (each period sets it). Not in the description yet: displacements and loads
   along y in 3D.

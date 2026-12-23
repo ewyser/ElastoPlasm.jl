@@ -36,7 +36,20 @@ function checked(S::Sequence)
     foreach(period_kind, S.periods)
     any(p -> !isnothing(p.conditions), S.periods[2:end]) &&
         throw(ArgumentError("a period changes the conditions: ElastoPlasm holds the first period's throughout"))
+    gravity(S) > 0 || !any(p -> period_kind(p) == :static, S.periods) ||
+        throw(ArgumentError("an equilibrium without gravity: dynamic relaxation loads the body by its weight (evolution.G > 0)"))
     return S
+end
+
+"""
+    gravity(S::Sequence) -> Float64
+
+The gravity [m/s²] every period of `S` is solved with: the first period's conditions' (the shared option
+`evolution.G`, `case_evolution`), else 9.81 (periods written in code without conditions).
+"""
+function gravity(S::Sequence)
+    c = S.periods[1].conditions
+    return isnothing(c) ? 9.81 : c.G
 end
 
 """
@@ -98,7 +111,7 @@ function solve!(D::Discretum{T1,T2,Dim}, S::Sequence; folder=nothing, output=not
             task_local_storage(:output_recorder, rec) do
                 task_local_storage(:output_workflow, name)
                 @info period_log(problem; msg=name)
-                run_period!(problem, p, kind, S.load_steps[k])
+                run_period!(problem, p, kind, S.load_steps[k], gravity(S))
                 record!(problem.mpts, problem.mesh, problem.time, problem.solver)   # the state the period ends on
                 isnothing(folder) || save_period_plot(problem, k, folder)
             end
@@ -127,15 +140,15 @@ function period_problem(D::Discretum{T1,T2,Dim}, S::Sequence, k, kind) where {T1
 end
 
 # one period on its problem, as its kind says
-function run_period!(problem::Problem{T1,T2}, p::EasyDraw.Period, kind::Symbol, load_steps::Int) where {T1,T2}
+function run_period!(problem::Problem{T1,T2}, p::EasyDraw.Period, kind::Symbol, load_steps::Int, G::Float64) where {T1,T2}
     m, g, b, time, solver = problem.mpts, problem.mesh, problem.basis, problem.time, problem.solver
     if kind == :static
-        elastoquasistatic!(m, g, b, time, solver; lstps=load_steps, plastic=p.plastic)
+        elastoquasistatic!(m, g, b, time, solver; lstps=load_steps, plastic=p.plastic, G)
     elseif kind == :thermal
         thermodynamic!(m, g, b, time, solver)
     else
         ramp = p.loading isa EasyDraw.Ramp ? time.ramp : nothing
-        explicit!(m, g, b, time, solver; stop=time.t[2], plastic=p.plastic, t0=time.t[1], ramp,
+        explicit!(m, g, b, time, solver; stop=time.t[2], plastic=p.plastic, t0=time.t[1], ramp, G,
                   name=p.plastic ? "elastoplastic" : "elastodynamic")
     end
     return nothing

@@ -12,10 +12,10 @@ function explicit_only(solver::Solver, name::AbstractString)
 end
 
 """
-    explicit!(mpts, mesh, basis, time, solver; stop, plastic, t0=0, ramp=nothing, name="explicit")
+    explicit!(mpts, mesh, basis, time, solver; stop, plastic, t0=0, ramp=nothing, G=9.81, name="explicit")
 
 Advance a problem by the explicit MPM cycle from `time.t[1]` to `stop` [s], each step the CFL time step (`get_dt`):
-elastic (`elasto`) or with the return map (`plastic`, `elastoplast`). The gravity is full, or with `ramp` [s] ramped up
+elastic (`elasto`) or with the return map (`plastic`, `elastoplast`). The gravity `G` [m/s²] is full, or with `ramp` [s] ramped up
 linearly over the first `ramp` seconds after `t0`. Plots and records at the checkpoints (`checkpoints`), on the
 solver's device (`to_device`), the host problem brought up to date there and at the end. What `solve!` runs for a
 dynamic period.
@@ -24,11 +24,11 @@ dynamic period.
 - `ArgumentError`: a solver whose solution is not `"explicit"` (`explicit_only`).
 """
 function explicit!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time::Time{T1,T2},solver::Solver{T1,T2};
-                   stop, plastic::Bool, t0=T2(0.0), ramp=nothing, name::AbstractString="explicit") where {T1,T2}
+                   stop, plastic::Bool, t0=T2(0.0), ramp=nothing, G::Float64=9.81, name::AbstractString="explicit") where {T1,T2}
     explicit_only(solver, name)
     it,stops = T1(0), checkpoints(time,solver,stop)     # (t, plot, record): get.jl
     t0       = T2(t0)
-    gfull    = get_g(mesh.prprt; G = T2(9.81))
+    gfull    = get_g(mesh.prprt; G = T2(G))
     # the arrays on the solver's device (the same objects on the host: device.jl)
     dm,dg,db = to_device((mpts,mesh,basis),solver)
     # action
@@ -41,7 +41,7 @@ function explicit!(mpts::Point{T1,T2},mesh::Mesh{T1,T2},basis::Basis{T1,T2},time
             if isnothing(ramp) || time.t[1] - t0 > ramp
                 g = gfull
             else
-                g = get_g(dg.prprt; G = T2(9.81*(time.t[1] - t0)/ramp))
+                g = get_g(dg.prprt; G = T2(G*(time.t[1] - t0)/ramp))
             end
             # mpm cycle
             ignite(dm,dg,db,solver)
