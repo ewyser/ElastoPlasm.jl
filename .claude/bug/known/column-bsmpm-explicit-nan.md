@@ -19,3 +19,14 @@ Rechecked on `feat-qml-window` after the `get_dt` fix (`.claude/bug/fixed/get-dt
 in the current API: `execute!(Simulation(Problem(column([1, 20], 0.0, 1.0e4, 80.0, 50.0));
 workflow="elastodynamic!"))` still throws `InexactError: trunc(Int64, NaN)`. Its cells are square
 (3.125 × 3.125 m), so the time-step fix could not have changed it: not a CFL issue of that kind.
+
+**Narrowed on 2026-11-08** (PFEMlasm's implicit-dynamics comparison, `PFEMlasm.jl/dump/dynamics/ep_column.jl`, column
+`[1, 16]`, H = 8 m, E = 100 MPa, ν = 0.3, ρ₀ = 1000, damping 0, `elastodynamic!`, `dev` at `f877c7bd`): **F-bar is
+the trigger.** `bsmpm` with `stab.locking = true` (the default) blows up (particles pushed to the domain's top, then
+NaN) for every gravity ramp tried (`tg` → 0, T₁, 4T₁, and `column`'s own 1 s); `bsmpm` without F-bar, and `gimpm` with
+or without it, stay stable. Without F-bar, `bsmpm` is still wrong on this column: released under gravity, its top
+oscillates with an amplitude of 3 mm instead of 4.7 mm and a period ~13% short (L2 error 0.70 against the exact
+solution), while `gimpm` (std or APIC) matches it to 3.2% at nz = 16 and 1.1% at nz = 32 (each against the exact
+solution for the MPM material's own height, 8.125 / 7.969 m). Figure: `PFEMlasm.jl/dump/dynamics/compare_column.png`.
+So the open question left is whether B-splines fail on any domain one element wide (the basis's limit) or F-bar with
+B-splines has a defect of its own; a B-spline column several elements wide would decide it.
