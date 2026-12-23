@@ -23,9 +23,9 @@ written by `setup(case; folder, overrides…)` with the case's TOML beside it (`
 resumed by `solve!(file)` (`solve!(run)` in memory). They replaced `Solver(case)`, `Problem(case, solver)`,
 `Simulation`, `execute!`/`execute` and the workflow functions (`elastodynamic!`, `elastoplastic!`,
 `elastoquasistatic!`, `thermodynamic!`), which are now what `solve!` calls per period (`explicit!`,
-`elastoquasistatic!`, `thermodynamic!`, internal). Not expressible since: the paper's gravity `G = 10` for the block
-(the shared `evolution.G` is fixed at 9.81 until ElastoPlasm reads it), and a heat-only period in a case file (the
-catalog has no `evolves` key; `sequence(periods)` in code takes one). See the diagram in `architecture.md`.
+`elastoquasistatic!`, `thermodynamic!`, internal). Not expressible since: a heat-only period in a case file (the
+catalog has no `evolves` key; `sequence(periods)` in code takes one). The gravity is the shared `evolution.G` (9.81 by
+default; `[evolution] G = 10.0` in a file, `case_settings(; G)` in code), the same in every period (`gravity(S)`). See the diagram in `architecture.md`.
 
 - **Every example is a case file** (branch `feat-continuum`; the user: "having slump_case.toml instead of
   functions", then "everything defined in slump.jl should normally already be available in slump_case.toml"):
@@ -66,8 +66,8 @@ catalog has no `evolves` key; `sequence(periods)` in code takes one). See the di
   `.claude/bug/fixed/test-collapse-renamed-and-fixed.md`.
 - `block`: the 8 × 8 m self-weight block of Sutcliffe et al. (2026) §4.3 (von Mises, the paper's
   `ρ_y = 20 kPa` read as a Lode radius, `√(2J₂) ≤ 20 kPa`, so `c0 = 20/√2 = 14.14 kPa` in the shared √J₂ meaning, smooth base, GIMP, 64 × 36 cells, h = 0.25 m, in its file). Its one period is an equilibrium (dynamic relaxation),
-  elastic, `g = 9.81`; elastic, the base pressure is 37.7 kPa (~16 s). The paper's `G = 10` is not expressible until
-  ElastoPlasm reads `evolution.G` (internally, `elastoquasistatic!(mpts, mesh, basis, time, solver; lstps, G, plastic)`).
+  elastic, `g = 9.81`; elastic, the base pressure is 37.7 kPa (~16 s). Its file keeps the default gravity; the paper's
+  `G = 10` is `[evolution] G = 10.0` there (or `case_settings(; G=10.0)` in code).
 - `column(nel, ν, E, ρ0, l0)`, still a function: one `Block` up to `l0` in a `1.25 l0` domain one element wide,
   gravity ramped over `tg = ⌈40 · 2l0/c⌉`; 2D, or 3D with `nel = [1, 1, nz]` (impossible before `Case`).
   `thermal`: the whole 64.16 × 16.04 m domain, `thermal = true`, fixed sides. `collision`: two `Ball`s moving towards
@@ -148,7 +148,8 @@ save_case("layers.toml", case); case = load_case("layers.toml")
     `case_numerics` the numerics). The laws `material = (; elastic, plastic)` become the shared options
     `material.mechanical.law` and `.model` (with `behaviour = "plastic"`; `law_options`); ElastoPlasm reads them back
     as the section `material` (`shared_options`, `case_options`). Of the shared parts' options it reads only those,
-    `fields.u` (on), `fields.T`, `fields.pw` (off) and `evolution.G` (9.81); any other (water, ice, freezing, …) is
+    `fields.u` (on), `fields.T`, `fields.pw` (off) and `evolution.G` (the gravity, 9.81 by default, ≥ 0, > 0 under an
+    equilibrium; `case_settings(; G)` writes it when not 9.81); any other (water, ice, freezing, …) is
     refused, and so are its older keys, named with the shared one to write. `behaviour` is read but not used yet (each period
     says whether it is plastic). Every example's options round-trip exactly;
   - `thermal`: the shared option `fields.T = "on"` (until Phase 4 step 2 the run setting `thermal`, now refused);

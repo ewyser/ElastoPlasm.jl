@@ -64,7 +64,7 @@ far as set (`material.mechanical.model`, `material.mechanical.law`), and `therma
 
 # Throws
 - `ArgumentError`: an option of the shared parts it does not read (water, ice, freezing, …; ElastoPlasm's older
-  `material.elastic`/`material.plastic`), `fields.u` off, `fields.pw` on, or a gravity `evolution.G` other than 9.81.
+  `material.elastic`/`material.plastic`), `fields.u` off, `fields.pw` on, or a negative gravity `evolution.G`.
 """
 function shared_options(options)
     flat = Dict{String,Any}()
@@ -77,7 +77,7 @@ function shared_options(options)
     isempty(bad) || throw(ArgumentError("options $(sort(collect(bad))): not read by ElastoPlasm; it reads $(known)"))
     get(flat, "fields.u", "on") == "on" || throw(ArgumentError("fields.u = \"off\": ElastoPlasm always solves the displacement"))
     get(flat, "fields.pw", "off") == "off" || throw(ArgumentError("fields.pw = \"on\": ElastoPlasm has no pore pressure"))
-    Float64(get(flat, "evolution.G", 9.81)) == 9.81 || throw(ArgumentError("evolution.G: ElastoPlasm's gravity is 9.81 m/s²"))
+    Float64(get(flat, "evolution.G", 9.81)) ≥ 0 || throw(ArgumentError("evolution.G: a gravity is ≥ 0 m/s²"))
     T = get(flat, "fields.T", "off")
     T ∈ ("on", "off") || throw(ArgumentError("fields.T = \"$T\" is not \"on\" or \"off\""))
     get(flat, "material.mechanical.behaviour", "elastic") ∈ ("elastic", "plastic") ||
@@ -151,7 +151,7 @@ end
 # `check_zones`
 
 """
-    case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal=false, periods=get_periods(), run=(;)) -> Settings
+    case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal=false, G=9.81, periods=get_periods(), run=(;)) -> Settings
 
 A case's settings written in ElastoPlasm's terms, for `Case(layout, case_settings(; …))` (EasyDraw's `Case`: the
 layout is the geometry, these are its values):
@@ -165,6 +165,7 @@ layout is the geometry, these are its values):
   file form (`option_labels`); the laws `material = (; elastic, plastic)` in the shared keys (`law_options`:
   `material.mechanical.law`, `.model`, with `behaviour = "plastic"`);
 - `thermal`: the thermal phase, the shared option `fields.T = "on"`;
+- `G`: the gravity [m/s²], the shared option `evolution.G` (written when not 9.81);
 - `periods`: the periods (`static_period`, `dynamic_period`), the settings' `sequence`; by default 10 s elastic, the
   gravity ramped over them, then 5 s plastic (`get_periods()`);
 - `run`: the run settings, `(; folder)` (`case_run`).
@@ -172,7 +173,7 @@ layout is the geometry, these are its values):
 # Throws
 - `ArgumentError`: for an unknown or invalid option or run setting, or a `bcs` that is not 2×2 or 3×2.
 """
-function case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal::Bool=false,
+function case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;), thermal::Bool=false, G::Real=9.81,
                        periods::AbstractVector=get_periods(), run=(;))
     s = named_tuple(solver)
     if haskey(s, :bcs)                                       # boundary conditions passed with the solver options
@@ -186,6 +187,7 @@ function case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;
     s        = Base.structdiff(s, NamedTuple{(:material,)})
     options  = merge_options(option_labels(config_dict(s)), laws)
     thermal && (options = merge_options(options, Dict{String,Any}("fields" => Dict{String,Any}("T" => "on"))))
+    G == 9.81 || (options = merge_options(options, Dict{String,Any}("evolution" => Dict{String,Any}("G" => Float64(G)))))
     case_options(options)                                    # checked: an unknown option errors here, not at setup
     r = case_run(run)
     return EasyDraw.Settings(; zones, defaults, sides, options, run=Dict{String,Any}("folder" => r.folder),

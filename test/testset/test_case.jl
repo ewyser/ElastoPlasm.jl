@@ -97,6 +97,7 @@
     end
     @testset "solve!: a case's periods" begin
         arrays(p) = (p.mpts.x, p.mpts.s.v, p.mpts.s.ϵpII, getfield.(p.mpts.s.σᵢ, :dev), p.mesh.s.v)
+        P = EP.EasyDraw.Period
         block(; kw...) = mkcase(; L=[8, 4], nel=[8, 4], zones=[Zone("a", Block([0, 0], [8, 2]))], kw...)
         mixed = block(; periods=[static_period(; load_steps=2), dynamic_period(0.1; plastic=true)],   # an equilibrium, then plastic flow
                       run=(; folder=joinpath(mktempdir(), "mixed")))
@@ -111,8 +112,15 @@
             @test solve!(D, S).period == D.period                                        # nothing left to solve
         end
         @test EP.period_kind.(sequence(mixed).periods) == [:static, :dynamic] && sequence(mixed).load_steps[1] == 2
+        # the gravity, evolution.G: 9.81 by default, any value ≥ 0 (> 0 under an equilibrium), the same in every period
+        @test EP.gravity(sequence(mixed)) == 9.81 && EP.gravity(sequence([P(; duration=1.0, inertia=true)])) == 9.81
+        @test EP.gravity(sequence(block(; G=3.7, periods=[dynamic_period(1.0)]))) == 3.7
+        weightless = block(; G=0.0, periods=[dynamic_period(0.05)])
+        D = solve!(discretize(weightless), sequence(weightless))
+        @test all(v -> all(iszero, v), D.mpts.s.v)                                       # at rest, it stays at rest
+        @test_throws ArgumentError sequence(block(; G=0.0, periods=[static_period()]))
+        @test_throws ArgumentError sequence(block(; G=-1.0, periods=[dynamic_period(1.0)]))
         @test EP.period_kind.(sequence(example("slump_static")).periods) == [:static, :dynamic]          # the example of it
-        P = EP.EasyDraw.Period
         @test EP.period_kind(P()) == :static && EP.period_kind(P(; duration=1.0, inertia=true)) == :dynamic
         @test EP.period_kind(P(; duration=1.0, evolves=(:T,))) == :thermal
         @test_throws ArgumentError EP.period_kind(P(; duration=1.0))                     # quasi-static in time
