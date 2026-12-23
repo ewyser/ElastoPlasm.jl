@@ -117,7 +117,7 @@
         ED.set_bc!(e.values, "top", "fixed"); ED.set_domain_field!(e.geometry, "width", "4")
         ED.new_zone!(e.geometry); foreach(p -> click!(e, p...), [(0, 0), (13, 0), (13, 3), (0, 3)]); ED.key!(e, "enter")
         ED.set_prop!(e.values, ED.zone_id(e.geometry), shared(:E), "50"); ED.set_prop!(e.values, ED.zone_id(e.geometry), shared(:nu), "0.2"); ED.set_prop!(e.values, ED.zone_id(e.geometry), shared(:phi), "30")
-        @test ED.zone_values(e.values, e.geometry.regions[1].id) == Dict(shared(:E) => 5e7, shared(:nu) => 0.2, shared(:phi) => 30π/180)
+        @test ED.values_of(e.values, e.geometry.regions[1].id) == Dict(shared(:E) => 5e7, shared(:nu) => 0.2, shared(:phi) => 30π/180)
         ED.set_page!(e, :physics); @test occursin("default 20.0", ED.panel_json(e))                                    # c₀'s default, get_material()'s, in kPa
         ED.set_option!(e.values, "basis.which", findfirst(==("gimpm"), ED.field(e.values.catalog.options, "basis.which").values))
         @test e.values.options["basis"]["which"] == "gimpm"
