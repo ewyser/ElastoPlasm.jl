@@ -49,5 +49,8 @@ top = "roller"
 [run]
 folder = "slump"
 
-[stab]
-eta_vp = 10000.0
+[solver]
+method = "elastoplasm"
+
+    [solver.stab]
+    eta_vp = 10000.0

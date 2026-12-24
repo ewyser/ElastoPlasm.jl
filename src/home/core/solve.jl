@@ -4,7 +4,7 @@ export sequence, solve!, setup
     sequence(case; overrides…) -> Sequence
     sequence(periods; load_steps, overrides…) -> Sequence
 
-How a case's periods (EasyDraw's `case_evolution`) are solved: each equilibrium's load steps (`sequence.load_steps`)
+How a case's periods (EasyDraw's `case_evolution`) are solved: each equilibrium's load steps (the shared `evolution.load_steps`)
 and the case's numerical options (`case_numerics`, `overrides` merged over them field by field). In code, a sequence
 of `periods` (`EasyDraw.Period`s) with one load step count each and options over `get_default()`'s.
 
@@ -22,7 +22,7 @@ function sequence(case::Case; overrides...)
     catalog = get_case_catalog()
     periods = EasyDraw.case_evolution(case; catalog).periods
     entries = EasyDraw.case_periods(case)
-    steps   = [isnothing(p.duration) ? Int(EasyDraw.period_option(e, "sequence.load_steps"; catalog)) : get_load_steps()
+    steps   = [isnothing(p.duration) ? Int(EasyDraw.period_option(e, "evolution.load_steps"; catalog)) : get_load_steps()
                for (p, e) ∈ zip(periods, entries)]
     options = solver_instr(; dim=length(case.layout.L), case_numerics(case; overrides...)...)
     return checked(Sequence(periods, steps, options))

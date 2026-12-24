@@ -40,10 +40,13 @@
         l, t = s.layout, s.settings
         @test fieldnames(typeof(l.zones[1])) == (:name, :shape) && consts(s).byzone[:E] == [5e6]   # geometry; values by name
         @test t.sides == Dict("bottom" => "fixed", "top" => "free")                         # a roller side: not written
-        @test t.defaults == Dict("material.mechanical.c0" => 1.0e3) && t.options == Dict("basis" => Dict("which" => "gimpm"), "fields" => Dict("T" => "on"))   # shared keys
+        @test t.defaults == Dict("material.mechanical.c0" => 1.0e3) && t.options == Dict("solver" => Dict("method" => "elastoplasm", "basis" => Dict("which" => "gimpm")), "fields" => Dict("T" => "on"))   # shared keys; its own in [solver]
         @test case_physics(s).thermal && !haskey(t.run, "thermal")
         @test_throws ArgumentError case_physics(Case(l, Settings(; zones=Dict("a" => Dict("E" => 1.0)))))       # an older key: refused, named
         @test_throws ArgumentError case_physics(Case(l, Settings(; options=Dict("material" => Dict("plastic" => "VM")))))
+        @test_throws ArgumentError case_physics(Case(l, Settings(; options=Dict("stab" => Dict("damping" => 0.1)))))   # not in [solver]
+        other = Case(l, Settings(; options=Dict("solver" => Dict("method" => "pfemlasm", "sequence" => Dict("remesh" => "off")))))
+        @test (@test_logs (:info, r"for pfemlasm") sequence(other)).options.stab == get_default().stab   # another's: its defaults
         @test_throws ArgumentError case_physics(Case(l, Settings(; options=Dict("fields" => Dict("pw" => "on")))))   # not ElastoPlasm's
         @test_throws ArgumentError case_physics(Case(l, Settings(; run=Dict("thermal" => true))))
         r = Case(l, t)                                                                       # the two alone: the same case
@@ -65,7 +68,7 @@
         @test a.options.stab.damping == 0.2 && a.periods[1].duration == 1.0
         b = sequence(s; basis=(; which="gimpm"), stab=(; locking=false))                     # overridden, field by field
         @test (b.options.basis.which, b.options.stab.locking, b.options.stab.damping) == ("gimpm", false, 0.2)
-        @test !haskey(s.settings.options, "basis")                                           # the case: unchanged
+        @test !haskey(s.settings.options["solver"], "basis")                                 # the case: unchanged
         @test_throws ArgumentError sequence(s; material=(; plastic="DP"))                  # physics: the case's
         @test_throws ArgumentError sequence(s; grf=(; status=true))
         @test_throws ArgumentError sequence(s; bcs=(; dirichlet=fill(:fixed, 2, 2)))

@@ -33,6 +33,7 @@ model = "VM"
 [[evolution.period]]
 analysis = "static"
 elastic = true
+load_steps = 10
 
 [evolution.sides]
 bottom = "roller"
@@ -40,20 +41,20 @@ left = "roller"
 right = "roller"
 top = "roller"
 
-[basis]
-C_pf = 1.0
-domain = "stretch"
-trsfr = "std"
-which = "gimpm"
-
-[plot]
-dpi = 500
-freq = 1.0
-status = true
-what = ["umag"]
-
 [run]
 folder = "block"
 
-[[sequence.period]]
-load_steps = 10
+[solver]
+method = "elastoplasm"
+
+    [solver.basis]
+    C_pf = 1.0
+    domain = "stretch"
+    trsfr = "std"
+    which = "gimpm"
+
+    [solver.plot]
+    dpi = 500
+    freq = 1.0
+    status = true
+    what = ["umag"]

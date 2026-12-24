@@ -58,7 +58,8 @@ function example(name::AbstractString, nel=nothing; width=nothing, folder=nothin
     end
     laws = haskey(solver, :material) ? law_options(solver.material) : Dict{String,Any}()
     solver = Base.structdiff(solver, NamedTuple{(:material,)})
-    options = merge_options(merge_options(s.options, option_labels(config_dict(solver))), laws)
+    own = merge_options(solver_options(s.options), option_labels(config_dict(solver)))   # the example's own, then kwargs'
+    options = merge_options(merge(Dict{String,Any}(k => v for (k, v) ∈ s.options if k ∈ get_shared_parts()), solver_container(own)), laws)
     case_options(options)                                    # checked: an unknown option errors here
     run = copy(s.run)
     isnothing(folder) || (run["folder"] = folder)

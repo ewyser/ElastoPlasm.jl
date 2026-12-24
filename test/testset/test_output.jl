@@ -65,7 +65,7 @@
     end
     @testset "load steps" begin
         c = example("block", [16, 9]; plot=(; status=false), output=out(), folder="test/out_block")
-        c.settings.sequence[1]["sequence"]["load_steps"] = 2
+        c.settings.sequence[1]["evolution"]["load_steps"] = 2
         b = setup(c)
         solve!(b)
         s = output_series(output_of(b), "point/solid/p"; point=1)

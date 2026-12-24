@@ -31,17 +31,20 @@ left = "fixed"
 right = "fixed"
 top = "fixed"
 
-[basis]
-C_pf = 1.0
-domain = "stretch"
-trsfr = "std"
-which = "bsmpm"
-
-[plot]
-dpi = 300
-freq = 1.0
-status = true
-what = ["T"]
-
 [run]
 folder = "thermal"
+
+[solver]
+method = "elastoplasm"
+
+    [solver.basis]
+    C_pf = 1.0
+    domain = "stretch"
+    trsfr = "std"
+    which = "bsmpm"
+
+    [solver.plot]
+    dpi = 300
+    freq = 1.0
+    status = true
+    what = ["T"]

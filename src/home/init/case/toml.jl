@@ -90,8 +90,9 @@ such a case up again from its example.
 function EasyDraw.save_case(file::AbstractString, case::Case, S::Sequence; folder::AbstractString=case_folder(case))
     s = case.settings
     numerics = config_changes(Base.structdiff(S.options, NamedTuple{(:solution, get_physics_sections()...)}), get_default())
-    options = Dict{String,Any}(k => v for (k, v) ∈ s.options if k ∈ get_shared_parts() || Symbol(k) ∈ get_physics_sections())
-    merge!(options, option_labels(config_dict(numerics)))
+    physics = Dict{String,Any}(k => v for (k, v) ∈ solver_options(s.options) if Symbol(k) ∈ get_physics_sections())
+    options = Dict{String,Any}(k => v for (k, v) ∈ s.options if k ∈ get_shared_parts())
+    merge!(options, solver_container(merge(physics, option_labels(config_dict(numerics)))))
     run = merge(Dict{String,Any}(s.run), Dict{String,Any}("folder" => folder))
     settings = EasyDraw.Settings(; zones=s.zones, defaults=s.defaults, sides=s.sides, options, run, groups=s.groups,
                                    group_values=s.group_values, sequence=s.sequence)

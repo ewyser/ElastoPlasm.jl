@@ -9,10 +9,10 @@ What the drawing window offers for a case (`draw_case`), as plain data shaped li
 `get_material()`'s defaults, the laws (`material.mechanical.law`, `.model`, `.behaviour`; `get_default()`'s laws) and the
 thermal switch `fields.T`; the boundary kinds (`get_boundary_kinds()`, roller by default); every solver option of
 `get_option()` but the laws with its `get_default()` value (but `dtype.T0`/`dtype.bits`, set from `dtype.precision` by
-`solver_instr`, and `solution`, set per period), quantities by their readable names (`shown_name`); and the
-periods (the Workflow page, `"entry" => "period"`): the shared `evolution.analysis` (`static`, an equilibrium by dynamic
-relaxation, or `dynamic`, explicit), `elastic`, `duration`, `ramp`, and ElastoPlasm's own `sequence.load_steps` of an
-equilibrium (`get_load_steps()`). One `Dict` per field: `key`, `kind` (`"menu"`, `"numeric"`, `"integer"`,
+`solver_instr`, and `solution`, set per period), quantities by their readable names (`shown_name`), each in the method
+container (`solver.basis.which`, …; `"method" => "elastoplasm"`, so the window tags them); and the periods (the
+Workflow page, `"entry" => "period"`): the shared `evolution.analysis` (`static`, an equilibrium by dynamic relaxation,
+or `dynamic`, explicit), `elastic`, `duration`, `ramp`, and an equilibrium's `load_steps` (`get_load_steps()`). One `Dict` per field: `key`, `kind` (`"menu"`, `"numeric"`, `"integer"`,
 `"list"`), `label`, `values`, `default`, `scale` (shown = SI × scale), `min`, `show_if`, `names`.
 """
 function get_catalog()
@@ -48,17 +48,18 @@ function get_catalog()
     opt = get_option()
     foreach(k -> k == :material || walk(getfield(opt, k), getfield(def, k), string(k), String[]), keys(opt))   # laws: shared
     pages = ["material", "fields", "basis", "stab", "grf", "plot", "output", "dtype", "backend"]   # the window's order
-    page(f) = something(findfirst(==(first(split(f["key"], "."))), pages), length(pages) + 1)          # others last
+    section(key) = (p = split(key, "."); p[1] == EasyDraw.solver_part() ? p[2] : p[1])                 # as the window
+    page(f) = something(findfirst(==(section(f["key"])), pages), length(pages) + 1)                     # others last
     sequence = Dict{String,Any}[]                             # a period: the shared keys ElastoPlasm runs, its load steps
     for f ∈ shared["sequence"]
-        f["key"] ∈ ("evolution.analysis", "evolution.elastic", "evolution.duration", "evolution.ramp") || continue
+        f["key"] ∈ ("evolution.analysis", "evolution.elastic", "evolution.duration", "evolution.ramp", "evolution.load_steps") || continue
         f = copy(f)
         f["key"] == "evolution.analysis" && (f["values"] = ["static", "dynamic"])
+        f["key"] == "evolution.load_steps" && (f["default"] = get_load_steps())
         push!(sequence, f)
     end
-    push!(sequence, catalog_field("sequence.load_steps"; kind="integer", label="load steps", default=get_load_steps(), min=1,
-                                  show_if=Dict("evolution.analysis" => ["static"])))
     return Dict{String,Any}("zone" => zone, "options" => sort(options; by=page), "sequence" => sequence, "entry" => "period",
+                            "method" => method_name(),
                             "sections" => sections,
                             "boundary" => Dict{String,Any}("kinds" => string.(collect(get_boundary_kinds())),
                                                            "colors" => ["#cccccc", "#4682b4", "#b22222"], "default" => "roller"))
@@ -70,7 +71,7 @@ end
 # the option at `path` below section `sec`: a list (`multi_select`, labelled by its group, "point · solid", its values by
 # their readable names), a number (any value, `free_numeric`), or a drop-down
 function option_field(sec, path, vals, d)
-    key = join([sec; path], ".")
+    key = join([EasyDraw.solver_part(); sec; path], ".")                   # in the method container
     if multi_select([sec; path])
         return catalog_field(key; kind="list", label=length(path) > 1 ? join(path[2:end], " · ") : join(path, "."), values=vals,
                              default=d, names=[shown_name([sec; path], v) for v ∈ vals])
