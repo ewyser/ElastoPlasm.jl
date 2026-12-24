@@ -221,7 +221,11 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   (booleans, numbers and number lists as such, other values as their `get_option()` label, quantities by key;
   `option_value` maps back and accepts any number for a numeric option), read by `solver_options` (EasyDraw's
   `case_solver`): a container tagged for another method (PFEMlasm's) is ignored with a message and `get_default()`'s
-  options used, so ElastoPlasm sets up PFEMlasm's files (when the physics is ElastoPlasm's); a top-level table that is
+  options used, its zone values (`solver.…`, PFEMlasm's elements per zone) skipped (`own_solver`), so ElastoPlasm sets
+  up PFEMlasm's files when the physics is ElastoPlasm's (checked on 2026-12-24: its slump, column and column by groups
+  set up; the others refused on their physics: pore water, freezing, dilation ψ, an equilibrium without gravity), and
+  PFEMlasm, on EasyDraw since then, sets up ElastoPlasm's six examples (warning on `cr`, `v0`, `run.folder`, which it
+  does not read); a top-level table that is
   neither a shared part nor `[solver]` is refused. Then `[run]`. The examples' files were rewritten in these keys on 2026-12-17 (with `cases/make_cases.jl`, since deleted), each setup
   bit-identical; a file in ElastoPlasm's own keys of before (`[case.zone.<name>]`, `[material]` with `elastic`/`plastic`,
   `run.thermal`) is refused, naming the key to write. Geometry and settings can also be files of their own

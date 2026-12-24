@@ -500,7 +500,15 @@
   NaN input, whose 3×3 symmetric `eigen` is ~4000× slower than a valid one. Its `elast` number is
   therefore meaningless since the 3D storage; benchmark each kernel on a valid, reset state (as
   the scratch `elastbench.jl` did: 56 → 74 µs), then regenerate the baseline deliberately.
-- **A shared description and PFEMlasm's API — in progress** (branch `feat-continuum`, the user's plan of 2026-12-16;
+- **ElastoPlasm and PFEMlasm on one EasyDraw — done at the file and window level** (2026-12-24, branches
+  `feat-solver-container` here and in EasyDraw, `feat-easydraw` in PFEMlasm): PFEMlasm's copy `lib/PFEMDraw` replaced
+  by the EasyDraw submodule, the Mesh page moved into EasyDraw (its keys the host's, `Catalog.mesh`), each program's
+  options in `[solver]` tagged `method`, `evolution.load_steps` shared; PFEMlasm's 19 case files rewritten, each the
+  same options, steps, evolution and mesh before and after. Each program sets up the other's files where the physics
+  allows (`operations.md`). Next round: PFEMlasm reading EasyDraw's description (`src/description/`) instead of its
+  own `src/continuum/` (both define `Continuum`, `Space`, …; PFEMlasm's solver reads its own), checked on its
+  validation cases; then registering EasyDraw (both hosts then by version).
+- **A shared description and PFEMlasm's API — done** (branch `feat-continuum`, the user's plan of 2026-12-16;
   each phase committed there, merged into `dev` only once all are validated). Done: (1) EasyDraw synced with PFEMDraw
   (the file by part, groups and the Boundaries page, the sequence and the Workflow page); (2) every example a case file
   (`operations.md`); (3) the description in EasyDraw (`lib/EasyDraw/src/description/`, copied from PFEMlasm's

@@ -47,6 +47,11 @@
         @test_throws ArgumentError case_physics(Case(l, Settings(; options=Dict("stab" => Dict("damping" => 0.1)))))   # not in [solver]
         other = Case(l, Settings(; options=Dict("solver" => Dict("method" => "pfemlasm", "sequence" => Dict("remesh" => "off")))))
         @test (@test_logs (:info, r"for pfemlasm") sequence(other)).options.stab == get_default().stab   # another's: its defaults
+        z  = l.zones[1].name                                                                  # another's zone values: not read
+        oz = Case(l, Settings(; zones=Dict(z => Dict("solver.discretization.elements" => 100.0)),
+                                options=Dict("solver" => Dict("method" => "pfemlasm"))))
+        @test (@test_logs (:info, r"for pfemlasm") case_physics(oz)).bcs == case_physics(Case(l, Settings())).bcs
+        @test_throws ArgumentError case_physics(Case(l, Settings(; zones=Dict(z => Dict("solver.discretization.elements" => 100.0)))))   # untagged: its own, unknown
         @test_throws ArgumentError case_physics(Case(l, Settings(; options=Dict("fields" => Dict("pw" => "on")))))   # not ElastoPlasm's
         @test_throws ArgumentError case_physics(Case(l, Settings(; run=Dict("thermal" => true))))
         r = Case(l, t)                                                                       # the two alone: the same case

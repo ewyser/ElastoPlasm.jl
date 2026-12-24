@@ -39,7 +39,8 @@ included here as a **git submodule**, usable without ElastoPlasm (a friend's fin
 code, finite elements): the shapes and `Zone`, layouts, the drawing window (QML, a dependency loaded by the first window),
 sampling and the partition for Gmsh, and since `feat-continuum` a method-independent description of a problem, copied
 from PFEMlasm (`src/description/`: `Continuum`, `Evolution`, read by `case_continuum`/`case_evolution` with
-`description_catalog()`, merged with a host's by `merge_catalogs`; ElastoPlasm reads it, `case_continuum` for
+`description_catalog()`, merged with a host's by `merge_catalogs`; PFEMlasm uses the same submodule since 2026-12-24,
+each program's own options in a case file's `[solver]` container, tagged with its name; ElastoPlasm reads it, `case_continuum` for
 `discretize` and `case_evolution` for `sequence`, with the shared meanings: von Mises `c0` a √J₂ strength, 2D
 Drucker–Prager by Popov et al. 2025 Eq 13, `rho_s` and `n0`; see "A shared description" in `planned-improvements.md`). A change to EasyDraw is committed and pushed in `lib/EasyDraw` (its repository),
 then ElastoPlasm commits the new submodule commit (`git add lib/EasyDraw`); see "Working with the submodules"

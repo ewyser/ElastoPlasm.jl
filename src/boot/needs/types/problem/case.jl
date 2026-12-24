@@ -67,12 +67,17 @@ function solver_options(options::AbstractDict)
     isempty(other) || throw(ArgumentError("options $(sort(collect(other))): not a part of a case; a method's own options go " *
                                           "under [$part] (method = \"$(method_name())\")"))
     d = get(options, part, Dict{String,Any}())
-    tag = get(d, "method", nothing)
-    if !isnothing(tag) && tag != method_name()
+    if !own_solver(options)
+        tag = d["method"]
         @info "The case's solver options are for $tag, not $(method_name()): $(method_name())'s defaults are used."
         return Dict{String,Any}()
     end
     return Dict{String,Any}(k => v for (k, v) ∈ d if k != "method")
+end
+# whether a case's `[solver]` container is ElastoPlasm's: untagged (or absent) or tagged `elastoplasm`
+function own_solver(options::AbstractDict)
+    tag = EasyDraw.getoption(options, EasyDraw.solver_part(), ["method"])
+    return isnothing(tag) || tag == method_name()
 end
 # ElastoPlasm's own option sections as a case's options: its tagged container, or nothing when there are none
 function solver_container(own::AbstractDict)
@@ -253,8 +258,10 @@ function case_physics(case::Case)
     l, s = case.layout, case.settings
     options = case_options(s.options)                        # every option, checked
     case_run(case)                                           # its run settings, checked
-    check_zones(s.zones)                                     # the zones' and defaults' keys, checked
-    check_defaults(s.defaults)
+    own = own_solver(s.options)                              # another method's zone values (`solver.…`) are not read
+    mine(vals) = own ? vals : Dict{String,Any}(k => v for (k, v) ∈ vals if !startswith(k, EasyDraw.solver_part() * "."))
+    check_zones(Dict(name => mine(v) for (name, v) ∈ s.zones))   # the zones' and defaults' keys, checked
+    check_defaults(mine(s.defaults))
     d   = get_default()
     grf = haskey(options, :grf) ? merge_config(d.grf, options.grf; path="grf.") : d.grf
     return (; bcs=case_bcs(s.sides, length(l.L)), grf, thermal=shared_options(s.options).thermal)
