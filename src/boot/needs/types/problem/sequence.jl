@@ -10,7 +10,7 @@ dynamic period).
 
 # Fields
 - `periods ::Vector{EasyDraw.Period}`: the periods, in order.
-- `load_steps ::Vector{Int}`: each period's load steps (`sequence.load_steps`), read for an equilibrium only.
+- `load_steps ::Vector{Int}`: each period's load steps (`evolution.load_steps`), read for an equilibrium only.
 - `options ::NamedTuple`: the numerical options (`get_default()`'s sections, merged), without the solution, which
   follows each period.
 

@@ -1,4 +1,4 @@
-export discretize, Continuum, case_continuum                 # the last two EasyDraw's, re-exported
+export discretize, Continuum, case_continuum, Evolution, case_evolution   # all but the first EasyDraw's, re-exported
 
 """
     get_case_catalog() -> EasyDraw.Catalog

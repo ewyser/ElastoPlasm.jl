@@ -6,7 +6,7 @@ Algorithm 1): gravity is applied in `lstps` uniform load steps, `g = (k/lstps)·
 `k`, each solved to `‖R‖/‖fᵉˣᵗ‖ < tol` by `relax!`. Returns the DR iteration count of each
 load step. `plastic=true` adds the `material.plastic` return mapping inside every DR
 iteration (viscoplastic with `stab.eta_vp`). Finite strain only. What `solve!` runs for an
-equilibrium (its load steps `sequence.load_steps`, plastic per the period).
+equilibrium (its load steps `evolution.load_steps`, plastic per the period).
 """
 function elastoquasistatic!(mpts::Point{T1,T2,D,CM,ST},mesh::Mesh{T1,T2,D},basis::Basis{T1,T2,D},time::Time{T1,T2},instr::S; lstps::Int=10, tol::Real=1e-9, plastic::Bool=false, G::Real=9.81) where {T1,T2,D,CM,ST,S<:Solver{T1,T2,D}}
     bk = exec_backend(instr)

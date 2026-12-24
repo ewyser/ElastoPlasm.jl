@@ -50,6 +50,12 @@ written in the keys of EasyDraw's shared description (`get_shared_keys()`: `[mat
 ElastoPlasm's keys of before (`[case.zone.<name>]`, `[case.defaults]`, `[material]` with `elastic`/`plastic`,
 `run.thermal`) is refused with the key to write; set it up again from its example. `.jld2` files are not affected.
 
+**Format change (case TOML): the method container** (2026-12-24, with PFEMlasm moving onto EasyDraw): ElastoPlasm's own
+option sections moved under `[solver]` (`method = "elastoplasm"`; `[solver.stab]`, …) and an equilibrium's load steps
+onto its period (`[[evolution.period]] load_steps`, replacing `[[sequence.period]]`). A file with them at the top level
+(`[stab]`, `[basis]`, …) is refused, saying they go under `[solver]`. The examples' files were rewritten by a script,
+each setup bit-identical (`test_setup`).
+
 **Format change (case TOML): periods** (Phase 4 step 4a): a case's times, workflow and load steps are its periods,
 `[[evolution.period]]` (`analysis`, `elastic`, `duration`, `ramp`) with `[[sequence.period]]` (`load_steps`), and
 `[run]` holds only the `folder`. A `[run]` with `te`, `tg`, `tep`, `workflow` or `lstps` is refused; set the case up

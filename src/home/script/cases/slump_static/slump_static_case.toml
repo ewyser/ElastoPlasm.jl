@@ -32,6 +32,7 @@ T0 = 879.4499999999999
 [[evolution.period]]
 analysis = "static"
 elastic = true
+load_steps = 10
 [[evolution.period]]
 analysis = "dynamic"
 duration = 5.0
@@ -46,9 +47,8 @@ top = "roller"
 [run]
 folder = "slump_static"
 
-[[sequence.period]]
-load_steps = 10
-[[sequence.period]]
+[solver]
+method = "elastoplasm"
 
-[stab]
-eta_vp = 10000.0
+    [solver.stab]
+    eta_vp = 10000.0

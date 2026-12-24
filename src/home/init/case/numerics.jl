@@ -11,7 +11,8 @@ function case_numerics(case::Case; overrides...)
     o = named_tuple((; overrides...))
     refuse_physics(o)
     s = case.settings
-    options = isempty(o) ? s.options : merge_dicts(s.options, option_labels(config_dict(o)))
+    own     = merge_dicts(solver_options(s.options), option_labels(config_dict(o)))   # the overrides over its own options
+    options = merge(Dict{String,Any}(k => v for (k, v) ∈ s.options if k ∈ get_shared_parts()), solver_container(own))
     return (; (k => v for (k, v) ∈ pairs(case_options(options)) if k ∉ get_physics_sections())...)
 end
 # solver options that are a case's physics are refused: set them in the case

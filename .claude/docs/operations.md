@@ -215,10 +215,18 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   the physics in the shared description's keys: `[material.zone.<name>]` and `[material.zone.<name>.mechanical]`,
   `[fields.zone.<name>]` (each zone's constants, `T0`, `v0`), `[material.defaults]` (the material overrides),
   `[material.mechanical]` (`law`, `model`, `behaviour`), `[fields]` (`T = "on"`), `[evolution.sides]` (the examples'
-  files write every side, as the shared default is free while ElastoPlasm's is roller); then one table per ElastoPlasm
-  option section, `[basis]`, `[stab]`, `[grf]`, … (booleans, numbers and number lists as such, other values as their
-  `get_option()` label, quantities by key; `option_value` maps back and accepts any number for a numeric option), and
-  `[run]`. The examples' files were rewritten in these keys on 2026-12-17 (with `cases/make_cases.jl`, since deleted), each setup
+  files write every side, as the shared default is free while ElastoPlasm's is roller), each equilibrium's
+  `load_steps` on its `[[evolution.period]]` (shared since 2026-12-24); then ElastoPlasm's own option sections in the
+  method container, `[solver]` with `method = "elastoplasm"`: `[solver.basis]`, `[solver.stab]`, `[solver.grf]`, …
+  (booleans, numbers and number lists as such, other values as their `get_option()` label, quantities by key;
+  `option_value` maps back and accepts any number for a numeric option), read by `solver_options` (EasyDraw's
+  `case_solver`): a container tagged for another method (PFEMlasm's) is ignored with a message and `get_default()`'s
+  options used, its zone values (`solver.…`, PFEMlasm's elements per zone) skipped (`own_solver`), so ElastoPlasm sets
+  up PFEMlasm's files when the physics is ElastoPlasm's (checked on 2026-12-24: its slump, column and column by groups
+  set up; the others refused on their physics: pore water, freezing, dilation ψ, an equilibrium without gravity), and
+  PFEMlasm, on EasyDraw since then, sets up ElastoPlasm's six examples (warning on `cr`, `v0`, `run.folder`, which it
+  does not read); a top-level table that is
+  neither a shared part nor `[solver]` is refused. Then `[run]`. The examples' files were rewritten in these keys on 2026-12-17 (with `cases/make_cases.jl`, since deleted), each setup
   bit-identical; a file in ElastoPlasm's own keys of before (`[case.zone.<name>]`, `[material]` with `elastic`/`plastic`,
   `run.thermal`) is refused, naming the key to write. Geometry and settings can also be files of their own
   (`save_layout(file, case.layout)`, `save_settings(file, case.settings)`, `load_case(geometry, settings)`). A file of

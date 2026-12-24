@@ -50,9 +50,39 @@ function shared_name(key::AbstractString, what::AbstractString)
     hint = haskey(table, old) ? " (ElastoPlasm's older key: write $(getfield(table, old)))" : ""
     throw(ArgumentError("$what: $key is not read by ElastoPlasm$hint; it reads $(collect(values(table)))"))
 end
-# the parts of a case's options that are EasyDraw's shared description; the others are ElastoPlasm's own sections
+# the parts of a case's options that are EasyDraw's shared description; ElastoPlasm's own sections are in the method
+# container, `[solver]` tagged `method = "elastoplasm"` (`solver_options`)
 function get_shared_parts()
     return ("material", "fields", "evolution")
+end
+# ElastoPlasm's name, the tag of its options in a case (EasyDraw's `case_solver`)
+function method_name()
+    return "elastoplasm"
+end
+# ElastoPlasm's own option sections in a case's options: its container's, without the tag; none when the container is
+# another method's (EasyDraw says so); any other part than the shared ones and the container is refused
+function solver_options(options::AbstractDict)
+    part = EasyDraw.solver_part()
+    other = [k for k ∈ keys(options) if k ∉ get_shared_parts() && k != part]
+    isempty(other) || throw(ArgumentError("options $(sort(collect(other))): not a part of a case; a method's own options go " *
+                                          "under [$part] (method = \"$(method_name())\")"))
+    d = get(options, part, Dict{String,Any}())
+    if !own_solver(options)
+        tag = d["method"]
+        @info "The case's solver options are for $tag, not $(method_name()): $(method_name())'s defaults are used."
+        return Dict{String,Any}()
+    end
+    return Dict{String,Any}(k => v for (k, v) ∈ d if k != "method")
+end
+# whether a case's `[solver]` container is ElastoPlasm's: untagged (or absent) or tagged `elastoplasm`
+function own_solver(options::AbstractDict)
+    tag = EasyDraw.getoption(options, EasyDraw.solver_part(), ["method"])
+    return isnothing(tag) || tag == method_name()
+end
+# ElastoPlasm's own option sections as a case's options: its tagged container, or nothing when there are none
+function solver_container(own::AbstractDict)
+    isempty(own) && return Dict{String,Any}()
+    return Dict{String,Any}(EasyDraw.solver_part() => merge(Dict{String,Any}("method" => method_name()), own))
 end
 
 """
@@ -119,8 +149,8 @@ end
     dynamic_period(duration; plastic=false, ramp=0.0) -> Dict
 
 A period of a case written in code (`case_settings(; periods=[…])`), as the settings' `sequence` holds it (an entry of
-EasyDraw's shared description, `[[evolution.period]]` with `[[sequence.period]]` in a file): an equilibrium, solved by
-dynamic relaxation in `load_steps` load steps; or `duration` [s] of dynamic motion (explicit), the gravity ramped over
+EasyDraw's shared description, `[[evolution.period]]` in a file): an equilibrium, solved by dynamic relaxation in
+`load_steps` load steps (the shared `evolution.load_steps`); or `duration` [s] of dynamic motion (explicit), the gravity ramped over
 its first `ramp` seconds (none when 0; a ramp only on the first period). Each is elastic unless `plastic`.
 
 ```julia
@@ -129,8 +159,8 @@ case_settings(; periods=[static_period(), dynamic_period(5.0; plastic=true)])   
 """
 function static_period(; load_steps::Integer=get_load_steps(), plastic::Bool=false)
     load_steps ≥ 1 || throw(ArgumentError("load_steps must be ≥ 1"))
-    return Dict{String,Any}("evolution" => Dict{String,Any}("analysis" => "static", "elastic" => !plastic),
-                            "sequence" => Dict{String,Any}("load_steps" => Int(load_steps)))
+    return Dict{String,Any}("evolution" => Dict{String,Any}("analysis" => "static", "elastic" => !plastic,
+                                                           "load_steps" => Int(load_steps)))
 end
 function dynamic_period(duration::Real; plastic::Bool=false, ramp::Real=0.0)
     duration > 0 && 0 ≤ ramp ≤ duration || throw(ArgumentError("a period's duration must be > 0, its ramp in [0, duration]"))
@@ -185,7 +215,7 @@ function case_settings(; properties=Dict(), material=(;), bcs=nothing, solver=(;
     defaults = shared_values(named_tuple(material))
     laws     = haskey(s, :material) ? law_options(s.material) : Dict{String,Any}()
     s        = Base.structdiff(s, NamedTuple{(:material,)})
-    options  = merge_options(option_labels(config_dict(s)), laws)
+    options  = merge_options(solver_container(option_labels(config_dict(s))), laws)
     thermal && (options = merge_options(options, Dict{String,Any}("fields" => Dict{String,Any}("T" => "on"))))
     G == 9.81 || (options = merge_options(options, Dict{String,Any}("evolution" => Dict{String,Any}("G" => Float64(G)))))
     case_options(options)                                    # checked: an unknown option errors here, not at setup
@@ -228,8 +258,10 @@ function case_physics(case::Case)
     l, s = case.layout, case.settings
     options = case_options(s.options)                        # every option, checked
     case_run(case)                                           # its run settings, checked
-    check_zones(s.zones)                                     # the zones' and defaults' keys, checked
-    check_defaults(s.defaults)
+    own = own_solver(s.options)                              # another method's zone values (`solver.…`) are not read
+    mine(vals) = own ? vals : Dict{String,Any}(k => v for (k, v) ∈ vals if !startswith(k, EasyDraw.solver_part() * "."))
+    check_zones(Dict(name => mine(v) for (name, v) ∈ s.zones))   # the zones' and defaults' keys, checked
+    check_defaults(mine(s.defaults))
     d   = get_default()
     grf = haskey(options, :grf) ? merge_config(d.grf, options.grf; path="grf.") : d.grf
     return (; bcs=case_bcs(s.sides, length(l.L)), grf, thermal=shared_options(s.options).thermal)
@@ -282,10 +314,10 @@ end
 function get_physics_sections()
     return (:material, :grf)
 end
-# a case's options as values: ElastoPlasm's own sections, and the laws the shared description sets as the section
-# `material` (`shared_options`), checked against get_default() (an unknown field errors)
+# a case's options as values: ElastoPlasm's own sections (its container, `solver_options`), and the laws the shared
+# description sets as the section `material` (`shared_options`), checked against get_default() (an unknown field errors)
 function case_options(options)
-    own  = Dict{String,Any}(k => v for (k, v) ∈ options if k ∉ get_shared_parts())
+    own  = solver_options(options)
     s    = named_tuple(option_values(own))
     laws = shared_options(options).laws
     isempty(laws) || (s = merge(s, (; material=laws)))
