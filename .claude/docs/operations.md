@@ -222,8 +222,8 @@ save_case("layers.toml", case); case = load_case("layers.toml")
   bit-identical; a file in ElastoPlasm's own keys of before (`[case.zone.<name>]`, `[material]` with `elastic`/`plastic`,
   `run.thermal`) is refused, naming the key to write. Geometry and settings can also be files of their own
   (`save_layout(file, case.layout)`, `save_settings(file, case.settings)`, `load_case(geometry, settings)`). A file of
-  the format before (`[domain]`, `[[zone]]`, `[settings.*]`), or of the one before that (values inline in `[[zone]]`,
-  top-level `[sides]` …), still loads, through EasyDraw. `load_case` refuses a case file of the older format (`bcs`,
+  a format before (`[domain]`, `[[zone]]`, `[settings.*]`, top-level `[sides]` …) is refused by EasyDraw since its
+  audit of 2026-12-24 (it read them until then), saying to write the file again. `load_case` refuses a case file of the older format (`bcs`,
   `[material]`, `[solver]`, φ in degrees; the user chose dropping them over a converter): set it up again from its
   example. Every example rebuilds identically from its file (each array of the problem).
 - **Checks:** `check_case(case; overrides…)`: the geometry and physics: an error (no material points), warnings

@@ -40,7 +40,7 @@ regenerate them with `setup(<example>_case(...))`.
 **Format change (case TOML), by part** (`feat-continuum`, EasyDraw ported from PFEMDraw): a case file's tables are
 parts: `[space]` (the domain, `[[space.zone]]`, `[[space.group]]`), each value in the table of its key's first part
 (`[case.zone.<name>]`, `[case.defaults]` for ElastoPlasm's keys, which have no dot; `[evolution.sides]`; one table per
-option section, `[material]`, `[basis]`, …; `[run]`). Files written before (`[domain]`, `[settings.*]`) still load.
+option section, `[material]`, `[basis]`, …; `[run]`). Files written before (`[domain]`, `[settings.*]`) loaded until EasyDraw's audit (2026-12-24); now refused.
 The examples' files (`src/home/script/cases/`) are in this format.
 
 **Format change (case TOML): the shared keys** (`feat-continuum`, Phase 4 step 2, 2026-12-17): a case's physics is

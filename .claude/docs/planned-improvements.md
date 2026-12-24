@@ -362,9 +362,9 @@
   a `Field`'s `show_if` hides zone properties and run settings but not option rows (the README said every field; the
   docs now say what the code does): decide whether options should follow it;
   registration once the interface settles (then ElastoPlasm could add it by version instead of the submodule; with
-  Julia ≥ 1.11 a `[sources]` entry could replace the Manifest's path); make public what ElastoPlasm uses of it
-  (`subcell_centres`, `shape_dict`, `parse_shape`, `outside`, unexported; `test_draw` drives the editor's internals),
-  since a change there now lands in another repository;
+  Julia ≥ 1.11 a `[sources]` entry could replace the Manifest's path); what ElastoPlasm uses of it is public since its audit of
+  2026-12-24 (`subcell_centres`, `outside`, `zone_values`, `case_periods`, …; `test_draw` still drives the editor's
+  internals);
   for finite differences, the fraction of each zone per cell (sub-cell accuracy at interfaces, e.g. averaged
   viscosities), since `zone_index`/`property` sample one point per grid node; for finite elements, `Physical Curve`s
   for the interfaces between zones (`write_geo` writes the domain's sides only), and circles as Gmsh arcs where nothing
