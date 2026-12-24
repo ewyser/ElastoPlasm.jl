@@ -505,9 +505,12 @@
   by the EasyDraw submodule, the Mesh page moved into EasyDraw (its keys the host's, `Catalog.mesh`), each program's
   options in `[solver]` tagged `method`, `evolution.load_steps` shared; PFEMlasm's 19 case files rewritten, each the
   same options, steps, evolution and mesh before and after. Each program sets up the other's files where the physics
-  allows (`operations.md`). Next round: PFEMlasm reading EasyDraw's description (`src/description/`) instead of its
-  own `src/continuum/` (both define `Continuum`, `Space`, …; PFEMlasm's solver reads its own), checked on its
-  validation cases; then registering EasyDraw (both hosts then by version).
+  allows (`operations.md`). **The description, once — done the same day** (PFEMlasm branch `refactor-description`):
+  PFEMlasm deleted its `src/continuum/` (the copy EasyDraw's had been made from) and reads EasyDraw's types, its catalog
+  `merge_catalogs(description_catalog(), own)` and EasyDraw's case readers; a `Model` is given PFEMlasm's types by its
+  `point_model` (as `continuum_points` does here); it refuses what it does not solve (3D, `fields.v0`, friction
+  softening), so it now refuses ElastoPlasm's collision instead of setting it up at rest. Its seven whole-run digests
+  and its 19 case files unchanged. Next: registering EasyDraw (both hosts then by version).
 - **A shared description and PFEMlasm's API — done** (branch `feat-continuum`, the user's plan of 2026-12-16;
   each phase committed there, merged into `dev` only once all are validated). Done: (1) EasyDraw synced with PFEMDraw
   (the file by part, groups and the Boundaries page, the sequence and the Workflow page); (2) every example a case file
